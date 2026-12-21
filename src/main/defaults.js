@@ -31,6 +31,7 @@ export const DEFAULTS = {
   groups: [],
   firstRoomAdded: false,
   settings: { name: '', location: null },
+  agentsAllowed: false,
   scenes: [
     scene('cozy', 'Cozy Night', 'Warm & relaxing', { temp: 2700, dimming: 70 }, true),
     scene('focus', 'Focus', 'Bright & clear', { temp: 5000, dimming: 100 }),

@@ -1,5 +1,8 @@
 import path from 'node:path';
-import { app, BrowserWindow, ipcMain, Menu, nativeImage, powerMonitor, systemPreferences, Tray } from 'electron';
+import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeImage, powerMonitor, systemPreferences, Tray } from 'electron';
+import { INSTRUCTIONS, connectApp, disconnectApp, listApps, refreshApps } from './agents/apps.js';
+import { installLauncher } from './agents/launcher.js';
+import { serveAgents } from './agents/server.js';
 import { DEFAULTS } from './defaults.js';
 import { Home } from './home.js';
 import { Lights } from './lights.js';
@@ -8,13 +11,17 @@ import { WizClient } from './wiz/client.js';
 import { openMainWindow, togglePopup } from './windows.js';
 
 const REFRESH_MS = 5000;
+// Given when an agent opens the app, which then stays in the menu bar.
+const BACKGROUND = '--background';
 
 let tray = null;
 let refreshTimer = null;
 const logged = new Set();
 
 if (app.requestSingleInstanceLock()) {
-  app.on('second-instance', openMainWindow);
+  app.on('second-instance', (_event, argv) => {
+    if (!argv.includes(BACKGROUND)) openMainWindow();
+  });
   app.on('activate', openMainWindow);
   // Without this listener Electron would quit when the last window closes.
   app.on('window-all-closed', stopRefreshing);
@@ -48,8 +55,22 @@ function start() {
     }, REFRESH_MS);
   });
 
+  startAgents(home, lights);
   createTray();
-  openMainWindow();
+  if (process.argv.includes(BACKGROUND)) app.dock?.hide();
+  else openMainWindow();
+}
+
+/** Lets AI agents on this computer use the app, if the user allows it. */
+function startAgents(home, lights) {
+  serveAgents({ home, lights, version: app.getVersion() }, () => home.agentsAllowed, logError);
+  if (!home.agentsAllowed) return;
+  try {
+    installLauncher();
+    refreshApps();
+  } catch (error) {
+    logError(error);
+  }
 }
 
 function stopRefreshing() {
@@ -72,6 +93,10 @@ function createTray() {
 }
 
 function registerIpc(home, lights) {
+  const allowAgents = (allowed) => {
+    if (allowed) installLauncher();
+    home.allowAgents(allowed);
+  };
   const handlers = {
     snapshot: () => home.snapshot(),
     discover: async () => (await lights.discover()).length,
@@ -97,6 +122,17 @@ function registerIpc(home, lights) {
     getOpenAtLogin: () => app.getLoginItemSettings().openAtLogin,
     setOpenAtLogin: (openAtLogin) => app.setLoginItemSettings({ openAtLogin: Boolean(openAtLogin) }),
     openMainWindow: () => openMainWindow(),
+    allowAgents: (allowed) => allowAgents(allowed),
+    getAgentApps: () => listApps(),
+    connectAgentApp: (id) => {
+      allowAgents(true);
+      connectApp(id);
+    },
+    disconnectAgentApp: (id) => disconnectApp(id),
+    copyAgentInstructions: () => {
+      allowAgents(true);
+      clipboard.writeText(INSTRUCTIONS);
+    },
   };
   // Electron wraps errors thrown by handlers in extra text, so failures are returned as data.
   for (const [name, handler] of Object.entries(handlers)) {

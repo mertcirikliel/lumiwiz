@@ -1,41 +1,8 @@
 // How lights look on screen: colors, names and summaries of several lights.
 
 import { screenToLed } from '../shared/color.js';
+import { WIZ_SCENES } from '../shared/wizScenes.js';
 
-// Scenes built into WiZ bulbs. The ids are fixed by the firmware.
-const wiz = (id, name, group, ...colors) => ({ id, name, group, colors });
-export const WIZ_SCENES = [
-  wiz(6, 'Cozy', 'Static', '#ffb45c', '#5a2c12'),
-  wiz(11, 'Warm white', 'Static', '#ffd09a', '#5b3d22'),
-  wiz(12, 'Daylight', 'Static', '#eaf2ff', '#3f5878'),
-  wiz(13, 'Cool white', 'Static', '#d3e4ff', '#34507c'),
-  wiz(14, 'Night light', 'Static', '#ff9340', '#2b140a'),
-  wiz(15, 'Focus', 'Static', '#dcebff', '#21508c'),
-  wiz(16, 'Relax', 'Static', '#ffc27a', '#54301c'),
-  wiz(17, 'True colors', 'Static', '#fff1dc', '#6a4a62'),
-  wiz(18, 'TV time', 'Static', '#8f8cff', '#201c52'),
-  wiz(19, 'Plant growth', 'Static', '#e06bff', '#3a1652'),
-  wiz(1, 'Ocean', 'Dynamic', '#3fa9ff', '#06305e'),
-  wiz(2, 'Romance', 'Dynamic', '#ff5f8f', '#4d1033'),
-  wiz(3, 'Sunset', 'Dynamic', '#ff8a4a', '#5b1f4c'),
-  wiz(4, 'Party', 'Dynamic', '#c65bff', '#2a1166'),
-  wiz(5, 'Fireplace', 'Dynamic', '#ff7a2a', '#4a1206'),
-  wiz(7, 'Forest', 'Dynamic', '#6fd66b', '#0f3d24'),
-  wiz(8, 'Pastel colors', 'Dynamic', '#f6b7e4', '#4c5a94'),
-  wiz(20, 'Spring', 'Dynamic', '#b7ec7a', '#4a4f7a'),
-  wiz(21, 'Summer', 'Dynamic', '#ffd84a', '#0f5a72'),
-  wiz(22, 'Fall', 'Dynamic', '#ff9d3c', '#5a2410'),
-  wiz(23, 'Deep dive', 'Dynamic', '#2a7bff', '#041a4a'),
-  wiz(24, 'Jungle', 'Dynamic', '#3fcf7a', '#0a3a2c'),
-  wiz(25, 'Mojito', 'Dynamic', '#a4f07a', '#0f4a3a'),
-  wiz(26, 'Club', 'Dynamic', '#ff4ad0', '#1a1060'),
-  wiz(27, 'Christmas', 'Dynamic', '#ff5a4a', '#0f4a26'),
-  wiz(28, 'Halloween', 'Dynamic', '#ff8a1f', '#34104e'),
-  wiz(29, 'Candlelight', 'Dynamic', '#ffae52', '#43200c'),
-  wiz(30, 'Golden white', 'Dynamic', '#ffd27a', '#5c4016'),
-  wiz(31, 'Pulse', 'Dynamic', '#ffc9a0', '#4c2a3a'),
-  wiz(32, 'Steampunk', 'Dynamic', '#e8a05a', '#3c2416'),
-];
 const wizScene = (id) => WIZ_SCENES.find((scene) => scene.id === id);
 
 export const SWATCHES = [

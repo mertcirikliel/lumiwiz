@@ -1,7 +1,7 @@
 {
   "name": "lumiwiz",
   "productName": "Lumiwiz",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "An unofficial desktop app for controlling WiZ smart lights",
   "private": true,
   "type": "module",
@@ -14,10 +14,14 @@
     "fake-bulb": "node scripts/fake-bulb.js"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "^2.6.0",
     "@vitejs/plugin-react": "^6.3.1",
     "electron": "^45.8.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "vite": "^8.4.5"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.6.0"
   }
 }

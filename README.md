@@ -23,6 +23,19 @@ Closing the window keeps Lumiwiz running in the menu bar, so automations still r
 
 Allow local network access under System Settings > Privacy & Security > Local Network. When you start Lumiwiz from a terminal, the permission may be listed under the terminal app's name.
 
+## Use it with AI agents
+
+Open **AI Agents** in the app. **Connect** sets up ChatGPT or Claude on the same computer. For any other agent, **Copy instructions** gives you a message to paste into its chat. The agent can then control your lights and edit rooms, scenes and automations, or help you set everything up for the first time. It cannot change app settings.
+
+Everything stays on your computer. Agents that run in the cloud can use Lumiwiz only if they can run commands on your computer.
+
+The button also installs a command you can use yourself:
+
+```sh
+~/.lumiwiz/lumiwiz guide
+~/.lumiwiz/lumiwiz set-lights --color "#ff7a1e" --brightness 40
+```
+
 ## Develop
 
 | Command | What it does |
@@ -32,6 +45,7 @@ Allow local network access under System Settings > Privacy & Security > Local Ne
 | `npm run fake-bulb` | Starts a simulated bulb. Add it in the app as `127.0.0.1` |
 
 - `src/main` is the Electron main process: network control, storage, windows and the menu bar icon.
+- `src/agent` is what AI agents use: the command list, the guide, the command line and the MCP server. They run outside the app and reach it over a local socket. Add a command to `commands.js` and it appears everywhere. Packaged builds must keep Electron's `runAsNode` fuse on, because the command line depends on it.
 - `src/renderer` is the React UI. It reaches the main process only through `src/main/preload.cjs`.
 
 ## Not supported yet

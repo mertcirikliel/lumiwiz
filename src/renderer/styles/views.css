@@ -340,6 +340,9 @@ td .with-icon { gap: 6px; }
 .settings .row > :first-child { margin-right: 0; }
 .settings .row > .toggle { margin-left: auto; }
 
+.agent-app { min-height: 56px; padding-top: 14px; border-top: 1px solid var(--line); }
+.agent-app > .button { margin-left: auto; min-width: 104px; justify-content: center; }
+
 /* A wider window fits more, and a narrower one less, at the same sizes. */
 @media (min-width: 1620px) {
   .room-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }

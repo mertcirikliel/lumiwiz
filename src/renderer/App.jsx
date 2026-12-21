@@ -4,6 +4,7 @@ import { Button } from './components/basics.jsx';
 import { GlowBulb, Icon } from './components/Icon.jsx';
 import { photo } from './photos.js';
 import { HomeProvider, useHomeState } from './useHome.js';
+import { Agents } from './views/Agents.jsx';
 import { Automations } from './views/Automations.jsx';
 import { Devices } from './views/Devices.jsx';
 import { Home } from './views/Home.jsx';
@@ -20,6 +21,7 @@ const PAGES = {
   scenes: { name: 'Scenes', icon: 'sparkle', view: Scenes },
   automation: { name: 'Automation', icon: 'clock', view: Automations },
   quick: { name: 'Quick Control', icon: 'bolt', view: QuickControl },
+  agents: { name: 'AI Agents', icon: 'robot', view: Agents },
   settings: { name: 'Settings', icon: 'gear', view: Settings },
 };
 
@@ -79,7 +81,7 @@ export function App() {
               </button>
             </div>
           )}
-          {lights.length === 0 && place.page !== 'settings' ? <Welcome /> : room ? <RoomDetail room={room} go={go} /> : <View go={go} selectedId={place.id} />}
+          {lights.length === 0 && !['agents', 'settings'].includes(place.page) ? <Welcome go={go} /> : room ? <RoomDetail room={room} go={go} /> : <View go={go} selectedId={place.id} />}
         </main>
 
         <footer>
@@ -96,7 +98,7 @@ export function App() {
   );
 }
 
-function Welcome() {
+function Welcome({ go }) {
   const [adding, setAdding] = useState(false);
   return (
     <div className="welcome">
@@ -105,6 +107,9 @@ function Welcome() {
       <p>Your computer and light must be on the same home network. In the WiZ app, turn on local communication and all controls under Settings &gt; Security.</p>
       <Button variant="primary" onClick={() => setAdding(true)}>
         Add a light yourself
+      </Button>
+      <Button icon="robot" onClick={() => go('agents')}>
+        Set up with your AI agent
       </Button>
       {adding && <AddLight onClose={() => setAdding(false)} />}
     </div>

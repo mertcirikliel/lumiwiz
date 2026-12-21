@@ -38,6 +38,7 @@ export class Home extends EventEmitter {
       groups,
       scenes,
       settings,
+      agentsAllowed: this.agentsAllowed,
       automations: automations.map((automation) => ({
         ...automation,
         nextRun: automation.enabled ? (nextRun(automation, now, settings.location)?.getTime() ?? null) : null,
@@ -153,6 +154,15 @@ export class Home extends EventEmitter {
     this.store.data.settings = { name: String(name).trim().slice(0, 40), location };
     this.#saved();
     this.scheduler.tick();
+  }
+
+  get agentsAllowed() {
+    return this.store.data.agentsAllowed;
+  }
+
+  allowAgents(allowed) {
+    this.store.data.agentsAllowed = Boolean(allowed);
+    this.#saved();
   }
 
   async #run(automation) {
