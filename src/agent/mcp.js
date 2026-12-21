@@ -2,6 +2,7 @@
 import { McpServer, fromJsonSchema } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import packageJson from '../../package.json' with { type: 'json' };
+import { describeFailure } from '../shared/errors.js';
 import { request } from './client.js';
 import { COMMANDS, inputSchema } from './commands.js';
 import { MCP_GUIDE } from './guide.js';
@@ -29,7 +30,7 @@ export function serveMcp() {
           try {
             return answer(JSON.stringify(await request(command.name, input)));
           } catch (error) {
-            return answer(error.message, true);
+            return answer(JSON.stringify({ error: describeFailure(error) }), true);
           }
         },
       );

@@ -86,6 +86,11 @@ export class Lights extends EventEmitter {
     return light.sending;
   }
 
+  /** Asks these lights for their current state. One that does not answer is marked offline. */
+  async read(ids) {
+    await Promise.all(ids.map((id) => this.#read(this.#get(id))));
+  }
+
   /** Reads the current state of every light, then looks for any that did not answer. */
   async refresh() {
     const lights = [...this.#lights.values()];

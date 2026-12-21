@@ -1,6 +1,7 @@
 // Used by the command line and the MCP server, which run outside the app.
 import { spawn } from 'node:child_process';
 import path from 'node:path';
+import { AgentError } from '../shared/errors.js';
 import { send } from './connection.js';
 
 const START_TIMEOUT_MS = 20_000;
@@ -23,14 +24,17 @@ export async function request(command, input) {
       if (!isClosed(error)) throw explainAccess(error);
     }
   }
-  throw new Error('Lumiwiz is not running and could not be opened from here. Ask the user to open it, then try again.');
+  throw new AgentError('APP_NOT_RUNNING', 'Lumiwiz is not running and could not be opened from here. Ask the user to open it, then try again.');
 }
 
 const isClosed = ({ code }) => code === 'ENOENT' || code === 'ECONNREFUSED';
 
 function explainAccess(error) {
   if (error.code !== 'EPERM' && error.code !== 'EACCES') return error;
-  return new Error('Your sandbox blocks the connection to Lumiwiz. Run this command again outside the sandbox, and ask the user for permission if needed. It only talks to the Lumiwiz app on this computer.');
+  return new AgentError(
+    'LOCAL_CONNECTION_BLOCKED',
+    'Your sandbox blocks the connection to Lumiwiz. Run this same command again outside the sandbox, and ask the user for permission if needed. Ask only for Lumiwiz commands, not for broad access. They only talk to the Lumiwiz app on this computer.',
+  );
 }
 
 /** Opens the app in the menu bar, without a window. */

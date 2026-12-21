@@ -1,7 +1,8 @@
 // Everything an AI agent can do. The command line, the MCP server and the guide are all built
 // from this list. App settings are left out on purpose: only the user changes those.
+import { adaptChange, applyPilot, buildPilot } from '../main/wiz/protocol.js';
+import { AgentError, describeFailure, explain } from '../shared/errors.js';
 import { WIZ_SCENES } from '../shared/wizScenes.js';
-import { explain } from '../shared/errors.js';
 
 export const ROOM_PHOTOS = ['bathroom', 'bedroom', 'kitchen', 'living', 'myroom', 'workspace'];
 export const SCENE_PHOTOS = ['cozy', 'deepwork', 'focus', 'movie', 'party', 'reading', 'sunset', 'wakeup'];
@@ -87,7 +88,7 @@ export const COMMANDS = [
   },
   {
     name: 'set-lights',
-    summary: 'Turns lights on or off and changes their color or brightness. Changes every light unless given a light, room or group. Setting a look also turns the lights on',
+    summary: 'Turns lights on or off and changes their color or brightness. Changes every light unless given a light, room or group. Setting a look also turns the lights on. What is left out, such as brightness, stays as it is',
     input: {
       light: text('Change only this light'),
       room: text('Change only this room'),
@@ -194,7 +195,8 @@ export const COMMANDS = [
     async run(app, { name }) {
       const automation = find(app, 'automations', name);
       await app.home.runAutomation(automation.id);
-      return { ran: automation.name };
+      await app.lights.read(app.lights.list().map(({ id }) => id));
+      return { ran: automation.name, lights: describeHome(app).lights };
     },
   },
   ...itemCommands('automation', 'automations', {
@@ -323,19 +325,40 @@ function checkFree(app, listName, name, ownId) {
 
 const lightsIn = (app, roomIds) => app.lights.list().filter(({ roomId }) => roomIds.includes(roomId));
 
-/** Changes lights separately, so one that is off at the wall does not hide that the others worked. */
+/**
+ * Changes lights separately, so one that is off at the wall does not hide that the others worked.
+ * Then asks each light for its state, so the answer is what the light reports and not what was requested.
+ */
 async function changeEach(app, targets, change, look) {
   if (targets.length === 0) throw new Error('There are no lights there. Use status to see the lights and their rooms');
   const results = await Promise.allSettled(targets.map(({ id }) => change(id)));
-  const failed = targets.flatMap(({ name }, index) => (results[index].status === 'rejected' ? [{ light: name, reason: explain(results[index].reason) }] : []));
-  if (failed.length === targets.length) throw new Error(failed.map(({ light, reason }) => `${light}: ${reason}`).join('\n'));
-  const ids = targets.map(({ id }) => id);
+  const failed = targets.flatMap(({ name }, index) => (results[index].status === 'rejected' ? [{ light: name, ...describeFailure(results[index].reason) }] : []));
+  if (failed.length === targets.length) throw new AgentError(failed[0].code, failed.map(({ light, message }) => `${light}: ${message}`).join('\n'));
+  const changed = targets.filter((_, index) => results[index].status === 'fulfilled');
+  await app.lights.read(changed.map(({ id }) => id));
+  const outcomes = new Map(changed.map((light) => [light.id, outcome(app.lights.list().find(({ id }) => id === light.id), look)]));
   const unsupported = targets.filter(({ features }) => (look.rgb && !features.color) || (look.temp && !features.temp) || (look.sceneId && !features.dimming));
   return {
-    lights: describeHome(app).lights.filter(({ id, name }) => ids.includes(id) && !failed.some(({ light }) => light === name)),
+    lights: describeHome(app)
+      .lights.filter(({ id }) => outcomes.has(id))
+      .map((light) => ({ result: outcomes.get(light.id), ...light })),
     ...(failed.length > 0 && { failed }),
     ...(unsupported.length > 0 && { note: `These lights cannot show that color or white: ${unsupported.map(({ name }) => name).join(', ')}` }),
   };
+}
+
+/** Compares what a light reports after a change with what was requested. */
+function outcome({ online, state, features, kelvin }, look) {
+  if (!online) return 'accepted';
+  const params = buildPilot(adaptChange(look, features), kelvin);
+  const wanted = applyPilot({}, params);
+  const matches = Object.entries(wanted).every(([key, value]) => {
+    if (value === null) return true;
+    // Lights may round color levels.
+    if (key === 'rgb') return state.rgb?.every((channel, index) => Math.abs(channel - value[index]) <= 3);
+    return state[key] === value;
+  });
+  return matches ? 'confirmed' : 'different';
 }
 
 function toLook({ color, warmth, effect, brightness }) {

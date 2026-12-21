@@ -2,9 +2,9 @@ import fs from 'node:fs';
 import net from 'node:net';
 import { runCommand } from '../../agent/commands.js';
 import { AGENT_HOME, SOCKET_PATH, readMessage, writeMessage } from '../../agent/connection.js';
-import { explain } from '../../shared/errors.js';
+import { AgentError, describeFailure } from '../../shared/errors.js';
 
-const OFF = 'AI access is off. Ask the user to open Lumiwiz, go to AI agents and turn on "Allow AI agents".';
+const OFF = 'AI access is off. Ask the user to open Lumiwiz, go to AI Agents and turn on "Allow AI agents".';
 
 /** Runs commands from agents. The socket is in a folder that only this user can open. */
 export function serveAgents(app, isAllowed, onError) {
@@ -17,10 +17,10 @@ export function serveAgents(app, isAllowed, onError) {
   const server = net.createServer(async (socket) => {
     try {
       const { command, input } = await readMessage(socket);
-      if (!isAllowed()) throw new Error(OFF);
+      if (!isAllowed()) throw new AgentError('AI_ACCESS_OFF', OFF);
       writeMessage(socket, { value: (await runCommand(app, command, input)) ?? {} });
     } catch (error) {
-      writeMessage(socket, { error: explain(error) });
+      writeMessage(socket, { error: describeFailure(error) });
     }
   });
   server.on('error', onError);

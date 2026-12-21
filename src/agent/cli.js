@@ -1,5 +1,6 @@
 // The "lumiwiz" command. The app installs a small launcher for it, see src/main/agents/launcher.js.
 import { parseArgs } from 'node:util';
+import { describeFailure } from '../shared/errors.js';
 import { request } from './client.js';
 import { COMMANDS } from './commands.js';
 import { commandHelp, guide, toFlag } from './guide.js';
@@ -14,7 +15,7 @@ try {
     console.log(await run());
   }
 } catch (error) {
-  console.error(`Error: ${error.message}`);
+  console.error(JSON.stringify({ error: describeFailure(error) }, null, 2));
   process.exitCode = 1;
 }
 

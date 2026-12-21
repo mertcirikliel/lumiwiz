@@ -76,6 +76,10 @@ test('sets up a new home from nothing', async () => {
 test('controls lights by light, room and scene', async () => {
   await lumiwiz('set-lights', '--light', 'desk', '--warmth', '4000', '--brightness', '50');
   assert.deepEqual([bulb.pilot.temp, bulb.pilot.dimming], [4000, 50]);
+  // A color alone keeps the brightness, and nothing about brightness is sent.
+  const pink = await lumiwiz('set-lights', '--color', '#ff5fa2');
+  assert.deepEqual([pink.lights[0].result, pink.lights[0].brightness], ['confirmed', 50]);
+  assert.equal('dimming' in bulb.received.findLast(({ method }) => method === 'setPilot').params, false);
   await lumiwiz('set-lights', '--room', 'Office', '--effect', 'Ocean');
   assert.equal(bulb.pilot.sceneId, 1);
   await lumiwiz('set-lights', '--power', 'off');
@@ -84,6 +88,18 @@ test('controls lights by light, room and scene', async () => {
   assert.deepEqual([lights[0].power, lights[0].brightness], ['on', 35]);
   await lumiwiz('run-automation', 'Bedtime');
   assert.equal(bulb.pilot.state, false);
+});
+
+test('tells apart what the light confirmed from what it only accepted', async () => {
+  bulb.afterSet = (pilot) => ({ ...pilot, dimming: 77 });
+  const other = await lumiwiz('set-lights', '--brightness', '40');
+  assert.deepEqual([other.lights[0].result, other.lights[0].brightness], ['different', 77]);
+  bulb.afterSet = () => null;
+  const silent = await lumiwiz('set-lights', '--brightness', '40');
+  assert.deepEqual([silent.lights[0].result, silent.lights[0].online], ['accepted', false]);
+  await fails(/"LIGHT_NO_REPLY"/, 'set-lights', '--brightness', '40');
+  bulb.afterSet = null;
+  bulb.wake();
 });
 
 test('edits only what was given', async () => {
@@ -114,13 +130,22 @@ test('explains mistakes', async () => {
   await fails(/Say what to change/, 'set-lights');
   await fails(/exactly one of/, 'add-automation', 'X', '--at', '10:00', '--actions', '[{"room":"Office"}]');
   await fails(/Enter a time/, 'add-automation', 'X', '--at', '25:00', '--actions', '[{"off":true}]');
-  await fails(/Unknown command/, 'save-settings');
+  await fails(/"INVALID_REQUEST"[^]*Unknown command/, 'save-settings');
   await fails(/Put quotes/, 'apply-scene', 'Movie', 'Time');
 });
 
 test('refuses everything while the user has AI access turned off', async () => {
   allowed = false;
-  await fails(/AI access is off/, 'status');
+  await fails(/"AI_ACCESS_OFF"/, 'status');
+});
+
+test('gives a blocked connection its own code', { skip: process.getuid?.() === 0 && 'root ignores file permissions' }, async () => {
+  fs.chmodSync(directory, 0o000);
+  try {
+    await fails(/"LOCAL_CONNECTION_BLOCKED"/, 'status');
+  } finally {
+    fs.chmodSync(directory, 0o700);
+  }
 });
 
 test('offers the same commands over MCP', async () => {

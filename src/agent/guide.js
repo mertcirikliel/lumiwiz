@@ -14,13 +14,24 @@ const ABOUT = `Lumiwiz is a desktop app that controls WiZ smart lights over the 
 
 ## How to work
 
-1. Start with status, so you use the user's real lights, rooms and scenes. Do it again if some time has passed.
+1. For a simple request about all lights, such as "make it pink", run set-lights right away. For anything about certain lights, rooms, scenes or automations, start with status, so you use the user's real ones.
 2. Do what the user asks without asking about details you can choose well yourself. "Make it cozy" is enough: apply a fitting scene, or set a warm, dim light.
-3. Changes show on the lights at once. Status shows how the lights look now, so note it first if you may need to put them back.
-4. Ask before you delete or replace something the user did not mention.
-5. Say in plain words what changed. The user may not know what a terminal or a kelvin is.
+3. Set only what the user asked for. What you leave out is not sent, so the light keeps it: a new color keeps the brightness, and a new brightness keeps the color. Do not read a value just to send it back, because the user may have changed it in the meantime. The edit commands work the same way.
+4. If you may need to put the lights back later, note status first.
+5. Ask before you delete or replace something the user did not mention.
+6. Say in plain words what changed. The user may not know what a terminal or a kelvin is.
 
 You cannot change app settings: the user's name, their location, opening at login, and AI access. Ask the user to change those in Lumiwiz.
+
+## What an answer tells you
+
+After set-lights and apply-scene, Lumiwiz asks each light for its state again. What you see is what the light reports, not a copy of your request. "result" says how sure it is:
+
+- confirmed: the light reports what you asked for. You can say that it changed.
+- accepted: the light accepted the change but did not answer afterwards. Say that the change was sent.
+- different: the light reports something else, for example because someone else changed it. Tell the user what it shows now.
+
+"failed" lists lights that were not changed, and why. Status asks every light too. For a light with "online": false it shows the last known state. Colors can come back slightly different, and always at full strength, because brightness is separate.
 
 ## Setting up for the first time
 
@@ -39,11 +50,23 @@ If status shows no lights, a light named like "Light 00AA", or only a room calle
 - No lights found, or a light does not answer: check that it has power, that it is already set up in the WiZ phone app, that the computer is on the same home network, and that no VPN is on. If searching still fails, ask for the IP address shown in the WiZ app and use add-light.
 - The light refuses commands: in the WiZ app, open Settings > Security and turn on local communication and all controls.
 - macOS blocks the network: open System Settings > Privacy & Security > Local Network and allow Lumiwiz. It may be listed as Electron or as the terminal app.
-- AI access is off: ask the user to turn it on in Lumiwiz under AI agents.`;
+- AI access is off: ask the user to turn it on in Lumiwiz under AI Agents.
+
+A failure has a "code" that stays the same between versions, and a "message" that says what to do:
+
+- LOCAL_CONNECTION_BLOCKED: your sandbox blocked the command
+- APP_NOT_RUNNING: Lumiwiz is closed and could not be opened
+- AI_ACCESS_OFF: the user has not allowed AI agents
+- LIGHT_NO_REPLY: the light did not answer
+- LIGHT_REFUSED: the light refused the command
+- NETWORK_BLOCKED: Lumiwiz cannot reach the home network
+- INVALID_REQUEST: something in your request is wrong`;
 
 /** The guide for agents that run terminal commands. "command" is how to start Lumiwiz commands. */
 export function guide(command) {
   return `# Lumiwiz guide for AI agents
+
+**In a sandbox?** Every command except guide has to reach the Lumiwiz app on this computer, which sandboxes usually block. Ask the user for permission to run that one command outside the sandbox, not for broad access. The code for this is LOCAL_CONNECTION_BLOCKED.
 
 ${ABOUT}
 
@@ -53,11 +76,12 @@ Run commands on the user's own computer, not on a cloud machine. Start each one 
 
     ${command}
 
-Lumiwiz opens by itself if it is closed. If your sandbox blocks a command, run it outside the sandbox and ask the user for permission if needed.
+Lumiwiz opens by itself if it is closed.
 
-Answers are JSON. A failed command prints a line starting with "Error:" that says what to do. Put quotes around text with spaces. Separate items in a list with commas. Write --no-enabled to turn an option off.
+Answers are JSON. A failed command exits with status 1 and prints {"error": {"code", "message"}} to standard error. Put quotes around text with spaces. Separate items in a list with commas. Write --no-enabled to turn an option off.
 
     ${command} status
+    ${command} set-lights --color "#ff5fa2"
     ${command} set-lights --room "Bedroom" --color "#ff7a1e" --brightness 40
     ${command} set-lights --power off
     ${command} apply-scene "Movie Time"

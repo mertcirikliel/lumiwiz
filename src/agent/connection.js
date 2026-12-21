@@ -3,6 +3,7 @@
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { AgentError } from '../shared/errors.js';
 
 /** A folder with a path that never changes, which holds the command and the socket. */
 export const AGENT_HOME = process.env.LUMIWIZ_AGENT_HOME ?? path.join(os.homedir(), '.lumiwiz');
@@ -34,12 +35,12 @@ export function readMessage(socket) {
 
 export const writeMessage = (socket, message) => socket.end(`${JSON.stringify(message)}\n`);
 
-/** Sends one command to the running app. Errors with a "code" mean that the app was not reached. */
+/** Sends one command to the running app. Failures other than an AgentError mean that the app was not reached. */
 export function send(command, input) {
   return new Promise((resolve, reject) => {
     const socket = net.connect(SOCKET_PATH, () => socket.write(`${JSON.stringify({ command, input })}\n`));
     readMessage(socket)
-      .then(({ value, error }) => (error ? reject(new Error(error)) : resolve(value)), reject)
+      .then(({ value, error }) => (error ? reject(new AgentError(error.code, error.message)) : resolve(value)), reject)
       .finally(() => socket.destroy());
   });
 }

@@ -8,6 +8,7 @@ export function createFakeBulb({ mac = 'd8a0110000aa', moduleName = 'ESP01_SHRGB
   const received = [];
   let pilot = { mac, rssi: -58, state: true, sceneId: 0, temp: 2700, dimming: 70 };
   let toDrop = dropFirst;
+  let silent = false;
 
   const handlers = {
     registration: () => ({ result: { mac, success: true } }),
@@ -20,6 +21,11 @@ export function createFakeBulb({ mac = 'd8a0110000aa', moduleName = 'ESP01_SHRGB
       const { mac: id, rssi, state, dimming } = pilot;
       const setsMode = ['temp', 'r', 'sceneId'].some((key) => key in params);
       pilot = setsMode ? { mac: id, rssi, state, dimming, sceneId: 0, ...params } : { ...pilot, ...params };
+      if (bulb.afterSet) {
+        const next = bulb.afterSet(pilot);
+        silent = next === null;
+        pilot = next ?? pilot;
+      }
       return { result: { success: true } };
     },
   };
@@ -27,6 +33,7 @@ export function createFakeBulb({ mac = 'd8a0110000aa', moduleName = 'ESP01_SHRGB
   socket.on('message', (data, remote) => {
     const { method, params } = JSON.parse(data.toString());
     received.push({ method, params });
+    if (silent) return;
     if (toDrop > 0) {
       toDrop -= 1;
       return;
@@ -37,8 +44,13 @@ export function createFakeBulb({ mac = 'd8a0110000aa', moduleName = 'ESP01_SHRGB
     }, delay);
   });
 
-  return {
+  const bulb = {
     received,
+    /** Tests set this to change the state after a command, or return null to go silent. */
+    afterSet: null,
+    wake: () => {
+      silent = false;
+    },
     get pilot() {
       return pilot;
     },
@@ -46,6 +58,7 @@ export function createFakeBulb({ mac = 'd8a0110000aa', moduleName = 'ESP01_SHRGB
       new Promise((resolve) => socket.bind(port, host, () => resolve(socket.address().port))),
     close: () => new Promise((resolve) => socket.close(resolve)),
   };
+  return bulb;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
