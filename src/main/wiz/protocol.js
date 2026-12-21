@@ -1,4 +1,5 @@
 // Pure helpers for the WiZ local protocol: JSON messages over UDP port 38899.
+import { ledToScreen, screenToLed } from '../../shared/color.js';
 
 export const WIZ_PORT = 38899;
 export const MIN_DIMMING = 10;
@@ -27,8 +28,9 @@ export function buildPilot(change, kelvin = DEFAULT_KELVIN) {
   if (change.sceneId !== undefined) params.sceneId = clampInt(change.sceneId, 1, 1000);
   if (change.speed !== undefined) params.speed = clampInt(change.speed, 10, 200);
   if (change.rgb !== undefined) {
-    if (!Array.isArray(change.rgb) || change.rgb.length !== 3) throw new TypeError('Expected rgb as [r, g, b]');
-    [params.r, params.g, params.b] = change.rgb.map((channel) => clampInt(channel, 0, 255));
+    [params.r, params.g, params.b] = screenToLed(change.rgb);
+    // Switch off the cold and warm white LEDs, which would wash the color out.
+    Object.assign(params, { c: 0, w: 0 });
   }
   return params;
 }
@@ -40,7 +42,7 @@ export function parsePilot(result) {
     on: Boolean(result.state),
     dimming: result.dimming ?? null,
     temp: result.temp ?? null,
-    rgb: hasColor ? [result.r, result.g, result.b] : null,
+    rgb: hasColor ? ledToScreen([result.r, result.g, result.b]) : null,
     sceneId: result.sceneId || null,
     speed: result.speed ?? null,
   };
@@ -53,7 +55,7 @@ export function applyPilot(state, params) {
   if (params.dimming !== undefined) next.dimming = params.dimming;
   if (params.speed !== undefined) next.speed = params.speed;
   if (params.temp !== undefined) Object.assign(next, { temp: params.temp, rgb: null, sceneId: null });
-  if (params.r !== undefined) Object.assign(next, { rgb: [params.r, params.g, params.b], temp: null, sceneId: null });
+  if (params.r !== undefined) Object.assign(next, { rgb: ledToScreen([params.r, params.g, params.b]), temp: null, sceneId: null });
   if (params.sceneId !== undefined) Object.assign(next, { sceneId: params.sceneId, temp: null, rgb: null });
   return next;
 }

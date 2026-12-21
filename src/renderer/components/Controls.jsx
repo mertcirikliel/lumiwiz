@@ -1,4 +1,5 @@
-import { SWATCHES, hexToRgb, lookName, rgbToHex } from '../looks.js';
+import { SWATCHES, isSameColor, lookName } from '../looks.js';
+import { ColorPicker } from './ColorPicker.jsx';
 import { Icon } from './Icon.jsx';
 
 const WHITE_TRACK = 'linear-gradient(90deg, #ff7a1f, #ffb46a 35%, #e9e4e0 60%, #5b9dff)';
@@ -23,7 +24,7 @@ export function WhiteSlider({ look, kelvin, ...props }) {
 }
 
 export function Swatches({ look, disabled, options = SWATCHES, onChange }) {
-  const isActive = ({ change }) => (change.rgb ? String(change.rgb) === String(look.rgb) : !look.rgb && !look.sceneId && change.temp === look.temp);
+  const isActive = ({ change }) => (change.rgb ? isSameColor(change.rgb, look.rgb) : !look.rgb && !look.sceneId && change.temp === look.temp);
   return (
     <div className="swatches">
       {options.map((swatch) => (
@@ -39,10 +40,7 @@ export function Swatches({ look, disabled, options = SWATCHES, onChange }) {
           onClick={() => onChange(swatch.change)}
         />
       ))}
-      <label className="swatch swatch-custom" title="Pick any color">
-        <input type="color" aria-label="Pick any color" value={rgbToHex(look.rgb ?? [255, 255, 255])} disabled={disabled} onChange={(event) => onChange({ rgb: hexToRgb(event.target.value) })} />
-        <Icon name="more" size={20} />
-      </label>
+      <ColorPicker look={look} pressed={Boolean(look.rgb) && !options.some(isActive)} disabled={disabled} onChange={onChange} />
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { Scheduler, nextRun } from './automations.js';
 import { cleanName } from './store.js';
+import { cleanRgb } from '../shared/color.js';
 import { adaptChange, buildPilot } from './wiz/protocol.js';
 
 const PHOTO = /^(room|scene)-[a-z]+$/;
@@ -248,7 +249,7 @@ function cleanPhoto(photo) {
 }
 
 function cleanLook(look) {
-  const { r, g, b, state, ...params } = buildPilot(look, [1000, 10000]);
+  const { r, g, b, c, w, state, ...params } = buildPilot(look, [1000, 10000]);
   if (!state) throw new Error('A scene must turn lights on');
-  return r === undefined ? params : { ...params, rgb: [r, g, b] };
+  return r === undefined ? params : { ...params, rgb: cleanRgb(look.rgb) };
 }

@@ -1,12 +1,14 @@
-/* The window frame. Sizes follow the 1360 × 1002 design. */
-.app { display: grid; grid: 44px minmax(0, 1fr) 36px / 210px minmax(0, 1fr); height: 100%; }
+/* The window frame. Sizes follow the 1360 × 1002 design and stay the same in any window size. */
+.app { display: grid; grid: minmax(0, 1fr) 36px / 210px minmax(0, 1fr); height: 100%; }
 
-.title-bar { grid-area: 1 / 1 / 2 / -1; display: flex; justify-content: flex-end; padding: 9px 23px 0; border-bottom: 1px solid var(--line); background: rgb(70 80 100 / 18%); -webkit-app-region: drag; }
-.title-bar time { font-size: 11px; line-height: 14px; text-align: right; color: #d5d3d6; }
-:root:not([data-platform='darwin']) .title-bar { padding-right: 160px; }
+/* The page runs under the window buttons. The top strip moves the window, except where there is a control. */
+.drag-area { position: fixed; inset: 0 0 auto; z-index: -1; height: 44px; -webkit-app-region: drag; }
+button, input, select, label, dialog, [popover] { -webkit-app-region: no-drag; }
+/* Windows and Linux draw their window buttons at the top right. */
+:root:not([data-platform='darwin']) main { border-top: 34px solid transparent; }
 
-.sidebar { grid-area: 2 / 1 / 4 / 2; display: flex; flex-direction: column; padding: 28px 11px 52px 13px; border-right: 1px solid rgb(255 255 255 / 6%); overflow: hidden; background: linear-gradient(180deg, rgb(43 36 39 / 92%), rgb(43 36 39 / 10%) 25%) 0 100% / 100% 408px no-repeat, var(--photo) 0 100% / 100% 408px no-repeat, linear-gradient(180deg, rgb(62 53 52 / 60%), rgb(43 36 39 / 92%) 55%); }
-.brand { display: flex; gap: 13px; height: 110px; padding: 2px 0 0 16px; }
+.sidebar { grid-area: 1 / 1 / -1 / 2; display: flex; flex-direction: column; padding: 58px 11px 52px 13px; border-right: 1px solid rgb(255 255 255 / 6%); overflow: hidden; background: linear-gradient(180deg, rgb(43 36 39 / 92%), rgb(43 36 39 / 10%) 25%) 0 100% / 100% 408px no-repeat, var(--photo) 0 100% / 100% 408px no-repeat, linear-gradient(180deg, rgb(62 53 52 / 60%), rgb(43 36 39 / 92%) 55%); }
+.brand { flex: none; display: flex; gap: 13px; height: 110px; padding: 2px 0 0 16px; }
 .brand strong { display: block; font-size: 27px; line-height: 42px; font-weight: 500; letter-spacing: -0.3px; }
 .brand div > span { display: block; width: 90px; margin: 4px 0 0 8px; font-size: 12px; line-height: 15px; color: #a9a2a2; }
 .nav-item { flex: none; display: flex; align-items: center; gap: 17px; height: 50px; margin-bottom: 6px; padding-left: 17px; border: 1px solid transparent; border-radius: 10px; font-size: 15px; }
@@ -19,8 +21,8 @@
 .connection-logo { display: grid; place-items: center; width: 49px; height: 44px; border-radius: 10px; background: linear-gradient(160deg, #2f78b8, #1d4a78); font-size: 18px; font-weight: 700; color: #fff; }
 .connection div { display: grid; white-space: nowrap; }
 
-main { grid-area: 2 / 2 / 4 / 3; padding: 0 28px 44px 31px; overflow-y: auto; scrollbar-gutter: stable; margin-right: -10px; }
-footer { grid-area: 3 / 1 / 4 / -1; white-space: nowrap; z-index: 1; display: flex; align-items: center; padding: 0 23px 6px 25px; font-size: 11.5px; color: #a9acb6; pointer-events: none; background: linear-gradient(90deg, transparent 209px, rgb(17 22 31 / 88%) 210px); }
+main { grid-area: 1 / 2 / -1 / 3; padding: 0 28px 44px 31px; overflow-y: auto; scrollbar-gutter: stable; margin-right: -10px; }
+footer { grid-area: 2 / 1 / 3 / -1; white-space: nowrap; z-index: 1; display: flex; align-items: center; padding: 0 23px 6px 25px; font-size: 11.5px; color: #a9acb6; pointer-events: none; background: linear-gradient(90deg, transparent 209px, rgb(17 22 31 / 88%) 210px); }
 footer > span + span:not(.footer-status)::before { content: '·'; margin: 0 9px; }
 footer > span:nth-child(2)::before { content: '' !important; border-left: 1px solid #5b606c; margin: 0 12px 0 14px !important; }
 footer .footer-status { margin-left: auto; margin-right: 28px; color: var(--text); }
@@ -62,3 +64,5 @@ footer em { margin-left: 26px; width: 88px; white-space: normal; font: italic 13
 .popup-scenes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto; }
 .popup .pill { height: 32px; padding: 0 11px; font-size: 12px; }
 .popup-empty { align-items: center; justify-content: center; gap: 14px; }
+
+@media (max-height: 800px) { .motto { visibility: hidden; height: 0; } .connection { margin-top: 24px; } }

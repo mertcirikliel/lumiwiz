@@ -1,9 +1,8 @@
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useState } from 'react';
 import { AddLight } from './components/AddLight.jsx';
 import { Button } from './components/basics.jsx';
 import { GlowBulb, Icon } from './components/Icon.jsx';
 import { photo } from './photos.js';
-import { formatDate, formatTime } from './times.js';
 import { HomeProvider, useHomeState } from './useHome.js';
 import { Automations } from './views/Automations.jsx';
 import { Devices } from './views/Devices.jsx';
@@ -24,37 +23,7 @@ const PAGES = {
   settings: { name: 'Settings', icon: 'gear', view: Settings },
 };
 
-function Clock() {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const timer = setTimeout(() => setNow(new Date()), 60_000 - (Date.now() % 60_000));
-    return () => clearTimeout(timer);
-  }, [now]);
-  return (
-    <time>
-      {formatDate(now)}
-      <br />
-      {formatTime(now)}
-    </time>
-  );
-}
-
-// The layout is designed for this width and scales with the window, so its proportions stay the same.
-const DESIGN_WIDTH = 1360;
-
-function useScale() {
-  useLayoutEffect(() => {
-    const scale = () => {
-      document.getElementById('root').style.zoom = Math.min(1.25, window.innerWidth / DESIGN_WIDTH);
-    };
-    scale();
-    window.addEventListener('resize', scale);
-    return () => window.removeEventListener('resize', scale);
-  }, []);
-}
-
 export function App() {
-  useScale();
   const home = useHomeState();
   // A place is a page plus the item open on it, such as a room or a scene.
   const [place, setPlace] = useState({ page: 'home', id: null });
@@ -72,9 +41,7 @@ export function App() {
   return (
     <HomeProvider value={home}>
       <div className="app">
-        <div className="title-bar">
-          <Clock />
-        </div>
+        <div className="drag-area" />
         <nav className="sidebar" style={{ '--photo': `url(${photo('sidebar')})` }}>
           <div className="brand">
             <GlowBulb size={30} />

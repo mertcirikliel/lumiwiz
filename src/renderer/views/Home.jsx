@@ -29,7 +29,7 @@ export function Home({ go }) {
   const offline = lights.filter(({ online }) => !online).length;
   const activeRooms = rooms.filter((room) => summarize(lightsInRoom(lights, room)).on).length;
   const activeScenes = scenes.filter((scene) => isSceneActive(scene, sceneLights(scene, lights)));
-const watts = Math.round(lights.reduce((sum, { online, state }) => sum + (online && state.on ? (FULL_WATTS * (state.dimming ?? 100)) / 100 : 0), 0));
+  const watts = Math.round(lights.reduce((sum, { online, state }) => sum + (online && state.on ? (FULL_WATTS * (state.dimming ?? 100)) / 100 : 0), 0));
   const featured = [...scenes].sort((a, b) => ORDER(a) - ORDER(b)).slice(0, 4);
   const active = activeScenes[0];
   const [mood, moodText] = !all.online ? ['Lights offline', offlineAdvice(lights)] : !all.on ? ['Lights off', 'Resting until you need them.'] : active ? (MOODS[active.id] ?? [active.name, active.description]) : [all.label, `Set to ${all.dimming}% brightness.`];
@@ -61,11 +61,6 @@ const watts = Math.round(lights.reduce((sum, { online, state }) => sum + (online
               Edit Mood
             </Button>
           </div>
-          <blockquote>
-            A calmer home
-            <br />
-            brighter tomorrows.
-          </blockquote>
           <div className="hero-scenes">
             {featured.map((scene) => (
               <button key={scene.id} type="button" className="mini-scene" aria-pressed={activeScenes.includes(scene)} disabled={!all.online} onClick={() => call('applyScene', scene.id)}>
@@ -109,10 +104,10 @@ const watts = Math.round(lights.reduce((sum, { online, state }) => sum + (online
         </button>
       </div>
       <div className="room-tiles">
-        {rooms.slice(0, 4).map((room) => (
+        {rooms.slice(0, 6).map((room) => (
           <RoomTile key={room.id} room={room} onOpen={() => go('rooms', room.id)} />
         ))}
-        {rooms.length < 4 && (
+        {rooms.length < 6 && (
           <button type="button" className="add-tile" onClick={() => setAddingRoom(true)}>
             <Icon name="plus" size={24} />
             Add a room

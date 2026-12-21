@@ -1,5 +1,7 @@
 // How lights look on screen: colors, names and summaries of several lights.
 
+import { screenToLed } from '../shared/color.js';
+
 // Scenes built into WiZ bulbs. The ids are fixed by the firmware.
 const wiz = (id, name, group, ...colors) => ({ id, name, group, colors });
 export const WIZ_SCENES = [
@@ -45,8 +47,9 @@ export const SWATCHES = [
 ];
 
 export const toCss = (rgb) => `rgb(${rgb.join(', ')})`;
-export const hexToRgb = (hex) => [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16));
-export const rgbToHex = (rgb) => `#${rgb.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
+
+/** Whether two screen colors give the same light. */
+export const isSameColor = (a, b) => Boolean(a && b) && String(screenToLed(a)) === String(screenToLed(b));
 
 function whiteName(kelvin) {
   if (kelvin < 3300) return 'Warm White';
@@ -104,7 +107,7 @@ export function isSceneActive({ look }, lights) {
       if (!state.on) return false;
       if (features.dimming && look.dimming !== undefined && state.dimming !== look.dimming) return false;
       if (look.sceneId) return state.sceneId === look.sceneId;
-      if (look.rgb) return !features.color || String(state.rgb) === String(look.rgb);
+      if (look.rgb) return !features.color || isSameColor(state.rgb, look.rgb);
       return !features.temp || state.temp === look.temp;
     })
   );

@@ -212,7 +212,7 @@ export class Lights extends EventEmitter {
   }
 }
 
-const MODE_KEYS = ['temp', 'r', 'g', 'b', 'sceneId'];
+const MODE_KEYS = ['temp', 'r', 'g', 'b', 'c', 'w', 'sceneId'];
 
 /** Combines a waiting change with a newer one. A new color mode replaces the old one. */
 export function mergeParams(waiting, next) {

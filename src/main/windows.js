@@ -36,11 +36,11 @@ export function openMainWindow() {
   mainWindow = createWindow('main', {
     width: 1360,
     height: 1002,
-    minWidth: 1080,
-    minHeight: 680,
+    minWidth: 1200,
+    minHeight: 720,
     title: 'Lumiwiz',
     titleBarStyle: 'hidden',
-    ...(isMac ? { trafficLightPosition: { x: 22, y: 15 } } : { titleBarOverlay: { color: '#00000000', symbolColor: '#e8eaf0', height: 43 } }),
+    ...(isMac ? { trafficLightPosition: { x: 20, y: 20 } } : { titleBarOverlay: { color: '#00000000', symbolColor: '#e8eaf0', height: 34 } }),
   });
   // Closing destroys the window, which frees its memory. The app stays in the menu bar.
   mainWindow.on('closed', () => {

@@ -6,7 +6,7 @@ test('builds and clamps setPilot params', () => {
   assert.deepEqual(buildPilot({ on: false }), { state: false });
   assert.deepEqual(buildPilot({ dimming: 3 }), { state: true, dimming: 10 });
   assert.deepEqual(buildPilot({ temp: 9000 }, [2700, 6500]), { state: true, temp: 6500 });
-  assert.deepEqual(buildPilot({ rgb: [300, -1, 12.4] }), { state: true, r: 255, g: 0, b: 12 });
+  assert.deepEqual(buildPilot({ rgb: [300, -1, 12.4] }), { state: true, r: 255, g: 0, b: 1, c: 0, w: 0 });
 });
 
 test('rejects invalid changes', () => {
@@ -18,8 +18,8 @@ test('rejects invalid changes', () => {
 
 test('changing mode clears the previous mode', () => {
   const scene = parsePilot({ state: true, sceneId: 6, dimming: 40 });
-  const color = applyPilot(scene, buildPilot({ rgb: [1, 2, 3] }));
-  assert.deepEqual(color, { on: true, dimming: 40, temp: null, rgb: [1, 2, 3], sceneId: null, speed: null });
+  const color = applyPilot(scene, buildPilot({ rgb: [255, 61, 0] }));
+  assert.deepEqual(color, { on: true, dimming: 40, temp: null, rgb: [255, 61, 0], sceneId: null, speed: null });
 });
 
 test('reads features and white range', () => {
