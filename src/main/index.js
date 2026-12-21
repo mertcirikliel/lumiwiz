@@ -11,6 +11,7 @@ const REFRESH_MS = 5000;
 
 let tray = null;
 let refreshTimer = null;
+const logged = new Set();
 
 if (app.requestSingleInstanceLock()) {
   app.on('second-instance', openMainWindow);
@@ -27,7 +28,7 @@ function start() {
   if (process.platform === 'darwin') systemPreferences.setUserDefault('NSAppSleepDisabled', 'boolean', true);
 
   const store = new JsonStore(path.join(app.getPath('userData'), 'lumiwiz.json'), DEFAULTS);
-  const lights = new Lights(new WizClient(), store);
+  const lights = new Lights(new WizClient({ onError: logError }), store);
   const home = new Home(lights, store);
 
   home.on('changed', (snapshot) => {
@@ -110,6 +111,9 @@ function registerIpc(home, lights) {
   }
 }
 
+/** Logs an error once, not on every poll that repeats it. */
 function logError(error) {
-  console.error(`[lumiwiz] ${error.code ?? error.name}: ${error.message}`);
+  const line = `[lumiwiz] ${error.code ?? error.name}: ${error.message}`;
+  if (!logged.has(line)) console.error(line);
+  logged.add(line);
 }

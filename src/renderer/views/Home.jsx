@@ -32,7 +32,7 @@ export function Home({ go }) {
 const watts = Math.round(lights.reduce((sum, { online, state }) => sum + (online && state.on ? (FULL_WATTS * (state.dimming ?? 100)) / 100 : 0), 0));
   const featured = [...scenes].sort((a, b) => ORDER(a) - ORDER(b)).slice(0, 4);
   const active = activeScenes[0];
-  const [mood, moodText] = !all.online ? ['Lights offline', 'Check their power and your network.'] : !all.on ? ['Lights off', 'Resting until you need them.'] : active ? (MOODS[active.id] ?? [active.name, active.description]) : [all.label, `Set to ${all.dimming}% brightness.`];
+  const [mood, moodText] = !all.online ? ['Lights offline', offlineAdvice(lights)] : !all.on ? ['Lights off', 'Resting until you need them.'] : active ? (MOODS[active.id] ?? [active.name, active.description]) : [all.label, `Set to ${all.dimming}% brightness.`];
 
   const results = [
     ...lights.map(({ id, name }) => ({ key: id, name, icon: 'bulb', onSelect: () => go('devices', id) })),
@@ -127,3 +127,10 @@ const watts = Math.round(lights.reduce((sum, { online, state }) => sum + (online
 // The four scenes shown on Home keep the design's order. Favorites come before the rest.
 const FIRST = ['cozy', 'focus', 'movie', 'sunset'];
 const ORDER = ({ id, favorite, custom }) => (custom && favorite ? -1 : FIRST.includes(id) ? FIRST.indexOf(id) : 10);
+
+/** macOS reports a blocked app and an unreachable light with the same error, so this only suggests the cause. */
+function offlineAdvice(lights) {
+  const mayBeBlocked = navigator.platform.startsWith('Mac') && lights.some(({ problem }) => problem === 'EHOSTUNREACH');
+  if (mayBeBlocked) return 'macOS may be blocking Lumiwiz. Check System Settings > Privacy & Security > Local Network.';
+  return 'Check their power and your network.';
+}

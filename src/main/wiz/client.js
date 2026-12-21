@@ -20,14 +20,14 @@ export class WizError extends Error {
 }
 
 export class WizClient {
-  #socket = null;
   #opening = null;
+  #closed = false;
   #pending = new Map();
   #queues = new Map();
-  #onDiscovered = new Set();
 
-  constructor({ port = WIZ_PORT, retryDelays = RETRY_DELAYS, getBroadcastAddresses } = {}) {
+  constructor({ port = WIZ_PORT, retryDelays = RETRY_DELAYS, getBroadcastAddresses, onError = () => {} } = {}) {
     this.port = port;
+    this.onError = onError;
     this.retryDelays = retryDelays;
     this.getBroadcastAddresses = getBroadcastAddresses ?? (() => broadcastAddresses(os.networkInterfaces()));
   }
@@ -46,42 +46,50 @@ export class WizClient {
 
   /** Returns [{ ip, mac }] for every bulb that answers within the wait time. */
   async discover(waitMs = 2500) {
-    const socket = await this.#open();
     const found = new Map();
-    const listener = (ip, mac) => found.set(mac, { ip, mac });
-    this.#onDiscovered.add(listener);
-    const broadcast = () => {
-      for (const address of this.getBroadcastAddresses()) {
-        // One unreachable network, such as a VPN, must not stop the others.
-        socket.send(DISCOVERY_MESSAGE, this.port, address, () => {});
+    // Each network gets its own socket, so an unreachable one, such as a VPN, can't stop the others.
+    const sockets = new Map();
+    let done = false;
+    const onMessage = (data, ip) => {
+      const reply = parseReply(data);
+      const mac = reply?.method === 'registration' ? reply.result?.mac : null;
+      if (typeof mac === 'string') found.set(mac, { ip, mac });
+    };
+    const send = async (address) => {
+      try {
+        if (!sockets.has(address)) sockets.set(address, this.#createSocket(onMessage, () => sockets.delete(address)));
+        const socket = await sockets.get(address);
+        if (!done) socket.send(DISCOVERY_MESSAGE, this.port, address, (error) => error && this.onError(error));
+      } catch (error) {
+        sockets.delete(address);
+        this.onError(error);
       }
     };
+    const broadcast = () => this.getBroadcastAddresses().forEach(send);
     broadcast();
     const repeat = setInterval(broadcast, 800);
-    try {
-      await new Promise((resolve) => setTimeout(resolve, waitMs));
-    } finally {
-      clearInterval(repeat);
-      this.#onDiscovered.delete(listener);
-    }
+    await new Promise((resolve) => setTimeout(resolve, waitMs));
+    done = true;
+    clearInterval(repeat);
+    for (const opening of sockets.values()) opening.then(closeSocket, () => {});
     return [...found.values()];
   }
 
   close() {
+    this.#closed = true;
     for (const pending of [...this.#pending.values()]) pending.fail(new WizError('Client closed', 'CLOSED'));
-    this.#socket?.close();
-    this.#socket = null;
-    this.#opening = null;
+    this.#dropSocket();
   }
 
-  async #send(ip, method, params) {
-    const socket = await this.#open();
+  #send(ip, method, params) {
     const message = JSON.stringify({ method, params });
     return new Promise((resolve, reject) => {
       let timer;
       let attempt = 0;
       let sendError = null;
+      let settled = false;
       const finish = (settle) => (value) => {
+        settled = true;
         clearTimeout(timer);
         this.#pending.delete(ip);
         settle(value);
@@ -90,59 +98,93 @@ export class WizClient {
       const fail = finish(reject);
       this.#pending.set(ip, { method, succeed, fail });
 
-      const sendAttempt = () => {
+      const sendAttempt = async () => {
         if (attempt === this.retryDelays.length) {
           fail(new WizError(sendError?.message ?? `No reply from ${ip}`, sendError?.code ?? 'TIMEOUT'));
+          // Start fresh next time, in case the silence comes from the socket and not the bulb.
+          if (this.#pending.size === 0) this.#dropSocket();
           return;
         }
-        socket.send(message, this.port, ip, (error) => {
-          sendError = error;
-        });
         timer = setTimeout(sendAttempt, this.retryDelays[attempt]);
         attempt += 1;
+        try {
+          // The socket can fail between attempts, so each attempt asks for the current one.
+          const socket = await this.#open();
+          if (settled) return;
+          socket.send(message, this.port, ip, (error) => {
+            sendError = error;
+          });
+        } catch (error) {
+          sendError = error;
+        }
       };
       sendAttempt();
     });
   }
 
   #receive(data, ip) {
-    let reply;
-    try {
-      reply = JSON.parse(data.toString());
-    } catch {
-      return;
-    }
-    if (reply === null || typeof reply !== 'object') return;
-
-    if (reply.method === 'registration' && typeof reply.result?.mac === 'string') {
-      for (const listener of this.#onDiscovered) listener(ip, reply.result.mac);
-      return;
-    }
+    const reply = parseReply(data);
     const pending = this.#pending.get(ip);
-    if (!pending || pending.method !== reply.method) return;
+    if (!reply || !pending || pending.method !== reply.method) return;
     if (reply.error) pending.fail(new WizError(reply.error.message ?? 'The light refused the command', reply.error.code));
     else pending.succeed(reply.result ?? {});
   }
 
-  /** Opens the shared socket on first use, and again if the network made it fail. */
+  /** Returns the socket shared by all requests. Opens it on first use, and again after it failed. */
   #open() {
-    this.#opening ??= new Promise((resolve, reject) => {
+    if (this.#closed) return Promise.reject(new WizError('Client closed', 'CLOSED'));
+    if (!this.#opening) {
+      const forget = () => {
+        if (this.#opening === opening) this.#opening = null;
+      };
+      const opening = this.#createSocket((data, ip) => this.#receive(data, ip), forget);
+      this.#opening = opening;
+      opening.catch(forget);
+    }
+    return this.#opening;
+  }
+
+  #dropSocket() {
+    this.#opening?.then(closeSocket, () => {});
+    this.#opening = null;
+  }
+
+  /** Opens a UDP socket. If it fails later, it is closed and onFailed is called. */
+  #createSocket(onMessage, onFailed) {
+    return new Promise((resolve, reject) => {
       const socket = dgram.createSocket('udp4');
-      socket.on('message', (data, remote) => this.#receive(data, remote.address));
+      socket.on('message', (data, remote) => onMessage(data, remote.address));
       socket.on('error', (error) => {
-        if (this.#socket === socket || this.#socket === null) {
-          this.#socket = null;
-          this.#opening = null;
-        }
-        socket.close();
+        this.onError(error);
+        closeSocket(socket);
         reject(error);
+        onFailed();
       });
       socket.bind(0, () => {
-        socket.setBroadcast(true);
-        this.#socket = socket;
-        resolve(socket);
+        try {
+          socket.setBroadcast(true);
+          resolve(socket);
+        } catch (error) {
+          socket.emit('error', error);
+        }
       });
     });
-    return this.#opening;
+  }
+}
+
+function parseReply(data) {
+  try {
+    const reply = JSON.parse(data.toString());
+    return typeof reply === 'object' ? reply : null;
+  } catch {
+    return null;
+  }
+}
+
+function closeSocket(socket) {
+  try {
+    socket.close();
+  } catch {
+    // It was already closed.
   }
 }

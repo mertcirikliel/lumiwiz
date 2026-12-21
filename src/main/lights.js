@@ -136,12 +136,14 @@ export class Lights extends EventEmitter {
       // Another device may have taken over this IP address.
       if (result.mac && result.mac !== light.id) throw new Error('Different device');
       light.online = true;
+      light.problem = null;
       light.rssi = result.rssi ?? null;
       light.lastSeen = Date.now();
       // A change made while we were reading is newer than what we read.
       if (light.revision === revision && !light.sending) light.state = parsePilot(result);
-    } catch {
+    } catch (error) {
       light.online = false;
+      light.problem = error.code ?? null;
     }
     this.#changed();
   }
@@ -157,6 +159,7 @@ export class Lights extends EventEmitter {
         light.queued = null;
         // An error code from the bulb means it is reachable but refused the command.
         light.online = typeof error.code === 'number';
+        light.problem = light.online ? null : (error.code ?? null);
         light.sending = null;
         if (light.online) await this.#read(light);
         else this.#changed();
@@ -178,6 +181,7 @@ export class Lights extends EventEmitter {
       features: features ?? parseFeatures(),
       kelvin: kelvin ?? parseKelvin(),
       online: false,
+      problem: null,
       state: parsePilot({}),
       rssi: null,
       lastSeen: null,

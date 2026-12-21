@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import dgram from 'node:dgram';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -89,4 +90,35 @@ test('keeps a damaged data file instead of overwriting it', () => {
   assert.deepEqual(new JsonStore(file, { lights: [] }).data, { lights: [] });
   assert.equal(fs.existsSync(`${file}.broken`), true);
   fs.rmSync(directory, { recursive: true });
+});
+
+for (const moment of ['while waiting for a reply', 'between requests']) {
+  test(`recovers when the socket fails ${moment}`, async (t) => {
+    const sockets = [];
+    const { createSocket } = dgram;
+    t.mock.method(dgram, 'createSocket', (...args) => {
+      const socket = createSocket(...args);
+      sockets.push(socket);
+      return socket;
+    });
+    const waiting = moment === 'while waiting for a reply';
+    const { client } = await setUp(t, { dropFirst: waiting ? 1 : 0 });
+    const first = client.request('127.0.0.1', 'getPilot');
+    if (waiting) await new Promise((resolve) => setTimeout(resolve, 30));
+    else await first;
+    // sockets[0] belongs to the fake bulb.
+    sockets[1].emit('error', new Error('recvmsg EHOSTUNREACH'));
+    assert.equal((await first).state, true);
+    assert.equal((await client.request('127.0.0.1', 'getPilot')).state, true);
+    assert.equal(sockets.length, 3);
+  });
+}
+
+test('an unreachable network does not stop the scan', async (t) => {
+  const { client } = await setUp(t);
+  const errors = [];
+  client.onError = (error) => errors.push(error);
+  client.getBroadcastAddresses = () => ['not an address', '127.0.0.1'];
+  assert.equal((await client.discover(300)).length, 1);
+  assert.ok(errors.length > 0);
 });
