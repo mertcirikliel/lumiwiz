@@ -23,3 +23,9 @@ export class JsonStore {
     fs.renameSync(temporary, this.file);
   }
 }
+
+export function cleanName(name) {
+  const trimmed = String(name ?? '').trim().slice(0, 40);
+  if (!trimmed) throw new Error('Enter a name');
+  return trimmed;
+}

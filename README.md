@@ -15,9 +15,9 @@ npm install
 npm start
 ```
 
-Your computer and light must be on the same home network. The computer can use Wi-Fi or Ethernet. In the WiZ app, local communication must be on under Settings > Security.
+Your computer and light must be on the same home network. The computer can use Wi-Fi or Ethernet. In the WiZ app, turn on local communication and all controls under Settings > Security. If they are off, the light refuses commands.
 
-Closing the window keeps Lumiwiz running in the menu bar. Click the bulb icon for Quick Control, or right-click it to quit.
+Closing the window keeps Lumiwiz running in the menu bar, so automations still run. They do not run while the computer sleeps or after you quit. Click the bulb icon for Quick Control, or right-click it to quit.
 
 ### If macOS blocks the connection
 
@@ -36,6 +36,6 @@ Allow local network access under System Settings > Privacy & Security > Local Ne
 
 ## Not supported yet
 
-- Rooms, custom scenes and automations
-- Newer WiZ firmware that accepts only signed commands
+- Signed commands, which some newer WiZ firmware may require
+- Energy readings: the figure on Home is an estimate that assumes 8.5 W bulbs
 - Installers

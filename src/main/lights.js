@@ -1,6 +1,10 @@
 import { EventEmitter } from 'node:events';
 import net from 'node:net';
+import { cleanName } from './store.js';
 import { applyPilot, buildPilot, parseFeatures, parseKelvin, parsePilot } from './wiz/protocol.js';
+
+const KINDS = ['bulb', 'lamp', 'strip'];
+const ACTIVITY_LIMIT = 20;
 
 /**
  * Owns the list of known lights. Lights are identified by MAC address, because
@@ -40,12 +44,22 @@ export class Lights extends EventEmitter {
     return this.list();
   }
 
-  rename(id, name) {
-    const trimmed = String(name).trim().slice(0, 40);
-    if (!trimmed) throw new Error('A light needs a name');
-    this.#get(id).name = trimmed;
+  /** Changes what the user can edit: name, room and kind (bulb, lamp or strip). */
+  update(id, { name, roomId, kind }) {
+    const light = this.#get(id);
+    if (name !== undefined) light.name = cleanName(name);
+    if (roomId !== undefined) light.roomId = roomId;
+    if (kind !== undefined) {
+      if (!KINDS.includes(kind)) throw new Error('Unknown kind of light');
+      light.kind = kind;
+    }
     this.#save();
     this.#changed();
+  }
+
+  /** Makes the light blink, to show which one it is. */
+  async identify(id) {
+    await this.client.request(this.#get(id).ip, 'pulse', { delta: -60, duration: 900 });
   }
 
   forget(id) {
@@ -63,6 +77,7 @@ export class Lights extends EventEmitter {
     const params = buildPilot(change, light.kelvin);
     light.state = applyPilot(light.state, params);
     light.revision += 1;
+    logActivity(light, params);
     light.queued = mergeParams(light.queued, params);
     this.#changed();
     light.sending ??= this.#flush(light).finally(() => {
@@ -74,6 +89,8 @@ export class Lights extends EventEmitter {
   /** Reads the current state of every light, then looks for any that did not answer. */
   async refresh() {
     const lights = [...this.#lights.values()];
+    // At first launch macOS may still be asking for network permission, so keep looking.
+    if (lights.length === 0) await this.discover();
     await Promise.all(lights.map((light) => this.#read(light)));
     if (lights.some((light) => !light.online)) await this.discover();
   }
@@ -119,6 +136,8 @@ export class Lights extends EventEmitter {
       // Another device may have taken over this IP address.
       if (result.mac && result.mac !== light.id) throw new Error('Different device');
       light.online = true;
+      light.rssi = result.rssi ?? null;
+      light.lastSeen = Date.now();
       // A change made while we were reading is newer than what we read.
       if (light.revision === revision && !light.sending) light.state = parsePilot(result);
     } catch {
@@ -147,17 +166,22 @@ export class Lights extends EventEmitter {
     this.#changed();
   }
 
-  #add({ id, ip, name, model = null, firmware = null, features, kelvin }) {
+  #add({ id, ip, name, roomId = null, kind = 'bulb', model = null, firmware = null, features, kelvin }) {
     const light = {
       id,
       ip,
       name,
+      roomId,
+      kind,
       model,
       firmware,
       features: features ?? parseFeatures(),
       kelvin: kelvin ?? parseKelvin(),
       online: false,
       state: parsePilot({}),
+      rssi: null,
+      lastSeen: null,
+      activity: [],
       queued: null,
       sending: null,
       revision: 0,
@@ -174,7 +198,7 @@ export class Lights extends EventEmitter {
 
   #save() {
     this.store.data.lights = [...this.#lights.values()].map(
-      ({ id, ip, name, model, firmware, features, kelvin }) => ({ id, ip, name, model, firmware, features, kelvin }),
+      ({ id, ip, name, roomId, kind, model, firmware, features, kelvin }) => ({ id, ip, name, roomId, kind, model, firmware, features, kelvin }),
     );
     this.store.save();
   }
@@ -192,4 +216,13 @@ export function mergeParams(waiting, next) {
   const merged = { ...waiting };
   if (MODE_KEYS.some((key) => key in next)) for (const key of MODE_KEYS) delete merged[key];
   return { ...merged, ...next };
+}
+
+/** Remembers recent changes. Repeats of the same kind, as when dragging a slider, update one entry. */
+function logActivity(light, params) {
+  const type = !params.state ? 'off' : (['sceneId', 'temp', 'r', 'dimming'].find((key) => key in params) ?? 'on');
+  const entry = { time: Date.now(), type, value: type === 'r' ? null : (params[type] ?? null) };
+  const [latest] = light.activity;
+  if (latest?.type === type && entry.time - latest.time < 5000) light.activity = [entry, ...light.activity.slice(1)];
+  else light.activity = [entry, ...light.activity].slice(0, ACTIVITY_LIMIT);
 }

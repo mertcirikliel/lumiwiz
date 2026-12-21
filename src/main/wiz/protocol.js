@@ -88,3 +88,15 @@ export function broadcastAddresses(interfaces) {
   }
   return [...addresses];
 }
+
+/** Fits a change to what a light supports, so one scene can be used on mixed lights. */
+export function adaptChange(change, features) {
+  if (change.on === false) return change;
+  const { rgb, temp, sceneId, dimming } = change;
+  const adapted = { on: true };
+  if (dimming !== undefined && features.dimming) adapted.dimming = dimming;
+  if (rgb !== undefined && features.color) adapted.rgb = rgb;
+  if (temp !== undefined && features.temp) adapted.temp = temp;
+  if (sceneId !== undefined && features.dimming) adapted.sceneId = sceneId;
+  return adapted;
+}

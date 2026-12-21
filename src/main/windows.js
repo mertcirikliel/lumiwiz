@@ -3,7 +3,7 @@ import { app, BrowserWindow, screen } from 'electron';
 
 const isMac = process.platform === 'darwin';
 const root = path.join(import.meta.dirname, '..', '..');
-const POPUP = { width: 340, height: 370 };
+const POPUP = { width: 340, height: 410 };
 
 let mainWindow = null;
 let popup = null;
@@ -34,13 +34,13 @@ export function openMainWindow() {
   }
   app.dock?.show();
   mainWindow = createWindow('main', {
-    width: 1240,
-    height: 800,
-    minWidth: 900,
-    minHeight: 640,
+    width: 1360,
+    height: 1002,
+    minWidth: 1080,
+    minHeight: 680,
     title: 'Lumiwiz',
-    titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
-    ...(isMac ? {} : { titleBarOverlay: { color: '#00000000', symbolColor: '#e8eaf0', height: 40 } }),
+    titleBarStyle: 'hidden',
+    ...(isMac ? { trafficLightPosition: { x: 22, y: 15 } } : { titleBarOverlay: { color: '#00000000', symbolColor: '#e8eaf0', height: 43 } }),
   });
   // Closing destroys the window, which frees its memory. The app stays in the menu bar.
   mainWindow.on('closed', () => {

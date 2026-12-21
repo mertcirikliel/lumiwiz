@@ -14,6 +14,7 @@ export function createFakeBulb({ mac = 'd8a0110000aa', moduleName = 'ESP01_SHRGB
     getPilot: () => ({ result: pilot }),
     getSystemConfig: () => ({ result: { mac, moduleName, fwVersion: '1.35.0' } }),
     getModelConfig: () => ({ result: { cctRange: [2200, 2700, 6500, 6500] } }),
+    pulse: () => ({ result: { success: true } }),
     setPilot: (params) => {
       if (rejectSet) return { error: { code: -32602, message: 'Invalid params' } };
       const { mac: id, rssi, state, dimming } = pilot;

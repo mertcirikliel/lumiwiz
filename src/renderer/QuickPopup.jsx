@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Controls, Toggle } from './components/Controls.jsx';
+import { Button, Toggle } from './components/basics.jsx';
+import { Controls } from './components/Controls.jsx';
 import { Icon } from './components/Icon.jsx';
-import { describeLight } from './color.js';
-import { FAVORITES, scenesFor } from './scenes.js';
-import { useLights } from './useLights.js';
+import { isSceneActive, summarize } from './looks.js';
+import { HomeProvider, useHomeState } from './useHome.js';
 
+/** The menu bar popup. */
 export function QuickPopup() {
-  const { lights, error, set } = useLights();
-  const [selectedId, setSelectedId] = useState(null);
+  const home = useHomeState();
+  const [target, setTarget] = useState('all');
 
   useEffect(() => {
     const closeOnEscape = (event) => event.key === 'Escape' && window.close();
@@ -15,53 +16,55 @@ export function QuickPopup() {
     return () => window.removeEventListener('keydown', closeOnEscape);
   }, []);
 
-  if (!lights) return null;
-  const light = lights.find(({ id }) => id === selectedId) ?? lights[0];
-  const openButton = (
-    <button type="button" className="icon-button" aria-label="Open Lumiwiz" title="Open Lumiwiz" onClick={() => window.lumiwiz.openMainWindow()}>
-      <Icon name="expand" size={18} />
-    </button>
-  );
-
-  if (!light) {
+  if (!home) return null;
+  const { lights, rooms, scenes, error, call } = home;
+  const openApp = () => window.lumiwiz.openMainWindow();
+  if (lights.length === 0) {
     return (
       <div className="popup popup-empty">
         <p>No lights yet.</p>
-        <button type="button" className="button button-primary" onClick={() => window.lumiwiz.openMainWindow()}>
+        <Button variant="primary" onClick={openApp}>
           Find your light
-        </button>
+        </Button>
       </div>
     );
   }
 
-  const change = (patch) => set(light.id, patch);
-  const favorites = scenesFor(light.features).filter(({ id }) => FAVORITES.includes(id));
+  const chosen = target === 'all' ? lights : lights.filter(({ id, roomId }) => id === target || roomId === target);
+  const summary = summarize(chosen.length > 0 ? chosen : lights);
+  const change = (patch) => call('setLights', summary.ids, patch);
+  const favorites = [...scenes].sort((a, b) => b.favorite - a.favorite).slice(0, 4);
+
   return (
-    <div className="popup">
-      <div className="panel-header">
-        <div>
-          {lights.length > 1 ? (
-            <select value={light.id} aria-label="Light" onChange={(event) => setSelectedId(event.target.value)}>
-              {lights.map(({ id, name }) => (
-                <option key={id} value={id}>{name}</option>
-              ))}
-            </select>
-          ) : (
-            <h2>{light.name}</h2>
-          )}
-          <small>{error ?? describeLight(light)}</small>
-        </div>
-        <Toggle checked={light.online && light.state.on} disabled={!light.online} label="Power" onChange={(on) => change({ on })} />
-        {openButton}
-      </div>
-      <Controls light={light} onChange={change} />
-      <div className="popup-footer">
-        {favorites.map((scene) => (
-          <button key={scene.id} type="button" className="chip" aria-pressed={light.state.on && light.state.sceneId === scene.id} disabled={!light.online} onClick={() => change({ sceneId: scene.id })}>
-            {scene.name}
+    <HomeProvider value={home}>
+      <div className="popup">
+        <div className="popup-header">
+          <div>
+            {lights.length === 1 ? (
+              <strong>{lights[0].name}</strong>
+            ) : (
+              <select value={target} aria-label="Lights" onChange={(event) => setTarget(event.target.value)}>
+                <option value="all">All lights</option>
+                <optgroup label="Rooms">{rooms.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</optgroup>
+                <optgroup label="Lights">{lights.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</optgroup>
+              </select>
+            )}
+            <small>{error ?? (!summary.online ? 'Offline' : summary.on ? summary.label : 'Off')}</small>
+          </div>
+          <Toggle checked={summary.on} disabled={!summary.online} label="Power" onChange={(on) => change({ on })} />
+          <button type="button" className="icon-button" aria-label="Open Lumiwiz" title="Open Lumiwiz" onClick={openApp}>
+            <Icon name="expand" size={18} />
           </button>
-        ))}
+        </div>
+        <Controls target={summary} onChange={change} />
+        <div className="popup-scenes">
+          {favorites.map((scene) => (
+            <button key={scene.id} type="button" className="pill" aria-pressed={isSceneActive(scene, chosen)} disabled={!summary.online} onClick={() => call('applyScene', scene.id, summary.ids)}>
+              {scene.name}
+            </button>
+          ))}
+        </div>
       </div>
-    </div>
+    </HomeProvider>
   );
 }

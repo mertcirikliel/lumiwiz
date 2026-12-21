@@ -1,9 +1,17 @@
-import { Controls, Toggle } from '../components/Controls.jsx';
-import { Icon } from '../components/Icon.jsx';
-import { RoomArt } from '../components/RoomArt.jsx';
-import { SceneCard } from '../components/SceneCard.jsx';
-import { describeLight, lightColor } from '../color.js';
-import { FAVORITES, scenesFor } from '../scenes.js';
+import { useState } from 'react';
+import { Button, StatCard } from '../components/basics.jsx';
+import { Controls } from '../components/Controls.jsx';
+import { Icon, SignalBars } from '../components/Icon.jsx';
+import { PageHeader, matches } from '../components/PageHeader.jsx';
+import { RoomEditor, RoomTile, lightsInRoom } from '../components/rooms.jsx';
+import { isSceneActive, plural, sceneLights, summarize } from '../looks.js';
+import { photo } from '../photos.js';
+import { useHome } from '../useHome.js';
+
+// WiZ bulbs do not report their power use, so this assumes a typical 8.5 W bulb.
+const FULL_WATTS = 8.5;
+
+const MOODS = { cozy: ['Cozy & Relaxed', 'Warm lights, peaceful vibes.'] };
 
 function greeting() {
   const hour = new Date().getHours();
@@ -12,77 +20,110 @@ function greeting() {
   return 'Good evening!';
 }
 
-export function Home({ lights, light, onSelect, onChange, onChangeAll, onShowScenes }) {
-  const { state, online } = light;
-  const scenes = scenesFor(light.features);
-  const favorites = FAVORITES.map((id) => scenes.find((s) => s.id === id)).filter(Boolean);
-  const onCount = lights.filter((l) => l.online && l.state.on).length;
+export function Home({ go }) {
+  const { lights, rooms, scenes, call } = useHome();
+  const [search, setSearch] = useState('');
+  const [addingRoom, setAddingRoom] = useState(false);
+
+  const all = summarize(lights);
+  const offline = lights.filter(({ online }) => !online).length;
+  const activeRooms = rooms.filter((room) => summarize(lightsInRoom(lights, room)).on).length;
+  const activeScenes = scenes.filter((scene) => isSceneActive(scene, sceneLights(scene, lights)));
+const watts = Math.round(lights.reduce((sum, { online, state }) => sum + (online && state.on ? (FULL_WATTS * (state.dimming ?? 100)) / 100 : 0), 0));
+  const featured = [...scenes].sort((a, b) => ORDER(a) - ORDER(b)).slice(0, 4);
+  const active = activeScenes[0];
+  const [mood, moodText] = !all.online ? ['Lights offline', 'Check their power and your network.'] : !all.on ? ['Lights off', 'Resting until you need them.'] : active ? (MOODS[active.id] ?? [active.name, active.description]) : [all.label, `Set to ${all.dimming}% brightness.`];
+
+  const results = [
+    ...lights.map(({ id, name }) => ({ key: id, name, icon: 'bulb', onSelect: () => go('devices', id) })),
+    ...rooms.map(({ id, name }) => ({ key: id, name, icon: 'home', onSelect: () => go('rooms', id) })),
+    ...scenes.map(({ id, name }) => ({ key: id, name, icon: 'sparkle', onSelect: () => go('scenes', id) })),
+  ].filter(({ name }) => matches(search, name));
 
   return (
     <>
-      <header className="page-header">
-        <div>
-          <h1>{greeting()}</h1>
-          <p>{lights.length === 1 ? `${light.name} is ${online ? (state.on ? 'on' : 'off') : 'offline'}.` : `${onCount} of ${lights.length} lights are on.`}</p>
-        </div>
-        {lights.length > 1 && (
-          <div className="button-row">
-            <button type="button" className="button" onClick={() => onChangeAll({ on: true })}>
-              All on
-            </button>
-            <button type="button" className="button" onClick={() => onChangeAll({ on: false })}>
-              All off
-            </button>
-          </div>
-        )}
-      </header>
+      <PageHeader title={greeting()} subtitle={all.on ? 'Your home looks cozy.' : 'Your lights are resting.'} placeholder="Search devices, rooms, or scenes..." search={search} onSearch={setSearch} results={results} onOpenSettings={() => go('settings')} />
 
-      <div className="home-grid">
-        <section className="hero">
-          <RoomArt color={lightColor(state)} brightness={state.dimming ?? 100} on={online && state.on} />
+      <div className="stats">
+        <StatCard icon="bulb" value={lights.length} label="Connected lights" note={offline ? `${offline} offline` : 'All online'} dot={offline ? 'red' : 'green'} />
+        <StatCard icon="home" tone="warm" value={activeRooms} label="Active rooms" note={`of ${plural(rooms.length, 'room')}`} />
+        <StatCard icon="circlePlay" tone="warm" value={activeScenes.length} label="Active scenes" note={active ? active.name : 'None right now'} />
+        <StatCard icon="leaf" tone="green" value={`${watts} W`} label="Energy usage" note="Estimate, right now" aside={<SignalBars bars={Math.ceil((watts / (lights.length * FULL_WATTS)) * 4)} />} />
+      </div>
+
+      <div className="home-main">
+        <section className="hero" style={{ '--photo': `url(${photo('hero-home')})` }}>
           <div className="hero-text">
-            <span className="eyebrow">Current mood</span>
-            <h2>{describeLight(light)}</h2>
-            <p>{online && state.on && state.dimming ? `${light.name} at ${state.dimming}%` : light.name}</p>
+            <span className="eyebrow">Scenes &amp; current mood</span>
+            <h2>{mood}</h2>
+            <p>{moodText}</p>
+            <Button icon="sparkle" variant="glow" onClick={() => go('scenes', active?.id)}>
+              Edit Mood
+            </Button>
           </div>
-          {favorites.length > 0 && (
-            <div className="hero-scenes">
-              {favorites.map((scene) => (
-                <SceneCard key={scene.id} scene={scene} active={state.on && state.sceneId === scene.id} disabled={!online} onApply={() => onChange({ sceneId: scene.id })} />
-              ))}
-              <button type="button" className="scene-card more-scenes" onClick={onShowScenes}>
-                <Icon name="scenes" size={24} />
-                More scenes
+          <blockquote>
+            A calmer home
+            <br />
+            brighter tomorrows.
+          </blockquote>
+          <div className="hero-scenes">
+            {featured.map((scene) => (
+              <button key={scene.id} type="button" className="mini-scene" aria-pressed={activeScenes.includes(scene)} disabled={!all.online} onClick={() => call('applyScene', scene.id)}>
+                <img src={photo(scene.photo)} alt="" />
+                <span>
+                  <strong>{scene.name}</strong>
+                  <small>{scene.description}</small>
+                </span>
+                <i className="play">
+                  <Icon name="play" size={16} filled />
+                </i>
               </button>
-            </div>
-          )}
+            ))}
+            <button type="button" className="mini-scene mini-scene-more" onClick={() => go('scenes')}>
+              <i className="play">
+                <Icon name="more" />
+              </i>
+              More scenes
+            </button>
+          </div>
         </section>
 
-        <section className="panel">
+        <section className="panel quick-panel">
           <div className="panel-header">
             <h2>Quick Control</h2>
-            <Toggle checked={online && state.on} disabled={!online} label={`Turn ${light.name} on or off`} onChange={(on) => onChange({ on })} />
+            <Button icon="bulb" disabled={!all.online} onClick={() => call('setLights', all.ids, { on: true })}>
+              All On
+            </Button>
+            <Button icon="power" variant="blue" disabled={!all.online} onClick={() => call('setLights', all.ids, { on: false })}>
+              All Off
+            </Button>
           </div>
-          <Controls light={light} onChange={onChange} />
+          <Controls target={all} onChange={(change) => call('setLights', all.ids, change)} />
         </section>
       </div>
 
-      {lights.length > 1 && (
-        <section>
-          <h2 className="section-title">Lights</h2>
-          <div className="light-grid">
-            {lights.map((item) => (
-              <button key={item.id} type="button" className="light-card" aria-pressed={item.id === light.id} onClick={() => onSelect(item.id)}>
-                <span className="light-dot" style={{ '--color': item.online && item.state.on ? lightColor(item.state) : '#3a4156' }} />
-                <span>
-                  <strong>{item.name}</strong>
-                  <small>{describeLight(item)}</small>
-                </span>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
+      <div className="section-header">
+        <h2>Rooms</h2>
+        <button type="button" className="text-link" onClick={() => go('rooms')}>
+          View All
+        </button>
+      </div>
+      <div className="room-tiles">
+        {rooms.slice(0, 4).map((room) => (
+          <RoomTile key={room.id} room={room} onOpen={() => go('rooms', room.id)} />
+        ))}
+        {rooms.length < 4 && (
+          <button type="button" className="add-tile" onClick={() => setAddingRoom(true)}>
+            <Icon name="plus" size={24} />
+            Add a room
+          </button>
+        )}
+      </div>
+      {addingRoom && <RoomEditor onClose={() => setAddingRoom(false)} />}
     </>
   );
 }
+
+// The four scenes shown on Home keep the design's order. Favorites come before the rest.
+const FIRST = ['cozy', 'focus', 'movie', 'sunset'];
+const ORDER = ({ id, favorite, custom }) => (custom && favorite ? -1 : FIRST.includes(id) ? FIRST.indexOf(id) : 10);

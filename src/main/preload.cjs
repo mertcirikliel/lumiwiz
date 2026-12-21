@@ -1,17 +1,20 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
+// The only main process functions the UI can call. index.js has a handler for each.
+const METHODS = [
+  'snapshot', 'discover', 'addByIp', 'setLights', 'updateLight', 'forgetLight', 'identify',
+  'saveRoom', 'deleteRoom', 'saveGroup', 'deleteGroup',
+  'saveScene', 'deleteScene', 'applyScene', 'importScenes',
+  'saveAutomation', 'deleteAutomation', 'runAutomation',
+  'saveSettings', 'getOpenAtLogin', 'setOpenAtLogin', 'openMainWindow',
+];
+
 contextBridge.exposeInMainWorld('lumiwiz', {
   platform: process.platform,
-  list: () => ipcRenderer.invoke('lights:list'),
-  discover: () => ipcRenderer.invoke('lights:discover'),
-  addByIp: (ip) => ipcRenderer.invoke('lights:add', ip),
-  set: (id, change) => ipcRenderer.invoke('lights:set', id, change),
-  rename: (id, name) => ipcRenderer.invoke('lights:rename', id, name),
-  forget: (id) => ipcRenderer.invoke('lights:forget', id),
-  openMainWindow: () => ipcRenderer.invoke('window:open-main'),
-  onLights: (callback) => {
-    const listener = (_event, lights) => callback(lights);
-    ipcRenderer.on('lights:changed', listener);
-    return () => ipcRenderer.off('lights:changed', listener);
+  ...Object.fromEntries(METHODS.map((name) => [name, (...args) => ipcRenderer.invoke(name, ...args)])),
+  onChange: (callback) => {
+    const listener = (_event, snapshot) => callback(snapshot);
+    ipcRenderer.on('changed', listener);
+    return () => ipcRenderer.off('changed', listener);
   },
 });

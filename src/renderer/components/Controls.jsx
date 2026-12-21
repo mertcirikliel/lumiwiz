@@ -1,108 +1,85 @@
-import { hexToRgb, kelvinToRgb, rgbToHex, toCss } from '../color.js';
+import { SWATCHES, hexToRgb, lookName, rgbToHex } from '../looks.js';
 import { Icon } from './Icon.jsx';
 
-const SWATCHES = [
-  { name: 'Amber', change: { rgb: [255, 122, 30] } },
-  { name: 'Red', change: { rgb: [255, 40, 50] } },
-  { name: 'Green', change: { rgb: [60, 220, 110] } },
-  { name: 'Blue', change: { rgb: [50, 120, 255] } },
-  { name: 'Purple', change: { rgb: [160, 60, 255] } },
-];
+const WHITE_TRACK = 'linear-gradient(90deg, #ff7a1f, #ffb46a 35%, #e9e4e0 60%, #5b9dff)';
 
-export function Toggle({ checked, onChange, label, disabled }) {
+export function Slider({ value, min = 10, max = 100, step = 1, track, disabled, label, onChange }) {
   return (
-    <button type="button" role="switch" className="toggle" aria-checked={checked} aria-label={label} disabled={disabled} onClick={() => onChange(!checked)}>
-      <span />
-    </button>
+    <input
+      type="range"
+      className={track ? 'range range-track' : 'range'}
+      style={{ '--fill': `${((value - min) / (max - min)) * 100}%`, '--track': track }}
+      aria-label={label}
+      {...{ min, max, step, value, disabled }}
+      onChange={(event) => onChange(Number(event.target.value))}
+    />
   );
 }
 
-function Slider({ icon, label, value, text, min, max, step = 1, track, disabled, onChange }) {
-  const fill = `${((value - min) / (max - min)) * 100}%`;
+export function WhiteSlider({ look, kelvin, ...props }) {
+  const [min, max] = kelvin;
+  const value = Math.min(max, Math.max(min, look.temp ?? 2700));
+  return <Slider {...{ value, min, max }} step={50} track={WHITE_TRACK} label="Color temperature" {...props} />;
+}
+
+export function Swatches({ look, disabled, options = SWATCHES, onChange }) {
+  const isActive = ({ change }) => (change.rgb ? String(change.rgb) === String(look.rgb) : !look.rgb && !look.sceneId && change.temp === look.temp);
   return (
-    <label className="slider">
-      <span className="slider-icon">
-        <Icon name={icon} size={22} />
+    <div className="swatches">
+      {options.map((swatch) => (
+        <button
+          key={swatch.name}
+          type="button"
+          className="swatch"
+          style={{ '--color': swatch.color }}
+          aria-label={swatch.name}
+          title={swatch.name}
+          aria-pressed={isActive(swatch)}
+          disabled={disabled}
+          onClick={() => onChange(swatch.change)}
+        />
+      ))}
+      <label className="swatch swatch-custom" title="Pick any color">
+        <input type="color" aria-label="Pick any color" value={rgbToHex(look.rgb ?? [255, 255, 255])} disabled={disabled} onChange={(event) => onChange({ rgb: hexToRgb(event.target.value) })} />
+        <Icon name="more" size={20} />
+      </label>
+    </div>
+  );
+}
+
+function ControlRow({ icon, label, text, children }) {
+  return (
+    <div className="control">
+      <span className="tile tile-warm">
+        <Icon name={icon} size={26} />
       </span>
-      <span className="slider-body">
-        <span className="slider-text">
+      <div>
+        <div className="control-text">
           <span>{label}</span>
           <span>{text}</span>
-        </span>
-        <input
-          type="range"
-          className={track ? 'range range-track' : 'range'}
-          style={{ '--fill': fill, '--track': track }}
-          {...{ min, max, step, value, disabled }}
-          onChange={(event) => onChange(Number(event.target.value))}
-        />
-      </span>
-    </label>
+        </div>
+        {children}
+      </div>
+    </div>
   );
 }
 
-/** Brightness, white temperature and color for one light. Shows only what the light supports. */
-export function Controls({ light, onChange }) {
-  const { state, features, kelvin, online } = light;
-  const [min, max] = kelvin;
-  const temp = Math.min(max, Math.max(min, state.temp ?? 2700));
-  const whiteTrack = `linear-gradient(90deg, ${[min, (min + max) / 2, max].map((k) => toCss(kelvinToRgb(k))).join(', ')})`;
-
+/** The Quick Control sliders and swatches, for one light or several summarized as one. */
+export function Controls({ target, onChange }) {
+  const { features, kelvin, look, dimming, online } = target;
   return (
     <div className="controls">
       {features.dimming && (
-        <Slider
-          icon="sun"
-          label="Brightness"
-          text={`${state.dimming ?? 100}%`}
-          value={state.dimming ?? 100}
-          min={10}
-          max={100}
-          disabled={!online}
-          onChange={(dimming) => onChange({ dimming })}
-        />
+        <ControlRow icon="sun" label="Brightness" text={`${dimming}%`}>
+          <Slider value={dimming} label="Brightness" disabled={!online} onChange={(value) => onChange({ dimming: value })} />
+        </ControlRow>
       )}
       {features.temp && (
-        <Slider
-          icon="thermometer"
-          label="Color temperature"
-          text={state.temp ? `${state.temp}K` : '–'}
-          value={temp}
-          min={min}
-          max={max}
-          step={50}
-          track={whiteTrack}
-          disabled={!online}
-          onChange={(value) => onChange({ temp: value })}
-        />
+        <ControlRow icon="thermometer" label="Color Temperature" text={look.temp ? `${look.temp}K` : lookName(look)}>
+          <WhiteSlider look={look} kelvin={kelvin} disabled={!online} onChange={(temp) => onChange({ temp })} />
+        </ControlRow>
       )}
-      {features.color && (
-        <div className="swatches">
-          {SWATCHES.map(({ name, change }) => (
-            <button
-              key={name}
-              type="button"
-              className="swatch"
-              style={{ '--color': toCss(change.rgb) }}
-              aria-label={name}
-              title={name}
-              aria-pressed={String(state.rgb) === String(change.rgb)}
-              disabled={!online}
-              onClick={() => onChange(change)}
-            />
-          ))}
-          <label className="swatch swatch-custom" title="Pick a color">
-            <input
-              type="color"
-              aria-label="Pick a color"
-              value={rgbToHex(state.rgb ?? [255, 255, 255])}
-              disabled={!online}
-              onChange={(event) => onChange({ rgb: hexToRgb(event.target.value) })}
-            />
-            <Icon name="palette" size={18} />
-          </label>
-        </div>
-      )}
+      {features.color && <Swatches look={look} disabled={!online} onChange={onChange} />}
     </div>
   );
 }

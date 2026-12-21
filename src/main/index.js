@@ -1,5 +1,7 @@
 import path from 'node:path';
-import { app, BrowserWindow, ipcMain, Menu, nativeImage, Tray } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, nativeImage, powerMonitor, systemPreferences, Tray } from 'electron';
+import { DEFAULTS } from './defaults.js';
+import { Home } from './home.js';
 import { Lights } from './lights.js';
 import { JsonStore } from './store.js';
 import { WizClient } from './wiz/client.js';
@@ -21,13 +23,20 @@ if (app.requestSingleInstanceLock()) {
 }
 
 function start() {
-  const store = new JsonStore(path.join(app.getPath('userData'), 'lumiwiz.json'), { lights: [] });
-  const lights = new Lights(new WizClient(), store);
+  // Stops macOS from delaying automations while no window is open. Applies from the next launch.
+  if (process.platform === 'darwin') systemPreferences.setUserDefault('NSAppSleepDisabled', 'boolean', true);
 
-  lights.on('changed', (list) => {
-    for (const window of BrowserWindow.getAllWindows()) window.webContents.send('lights:changed', list);
+  const store = new JsonStore(path.join(app.getPath('userData'), 'lumiwiz.json'), DEFAULTS);
+  const lights = new Lights(new WizClient(), store);
+  const home = new Home(lights, store);
+
+  home.on('changed', (snapshot) => {
+    for (const window of BrowserWindow.getAllWindows()) window.webContents.send('changed', snapshot);
   });
-  registerIpc(lights);
+  home.on('failed', logError);
+  registerIpc(home, lights);
+  home.scheduler.tick();
+  powerMonitor.on('resume', () => home.scheduler.tick());
 
   // Poll only while a window is open, so the app does nothing in the background.
   app.on('browser-window-created', () => {
@@ -40,7 +49,6 @@ function start() {
 
   createTray();
   openMainWindow();
-  if (lights.list().length === 0) lights.discover().catch(logError);
 }
 
 function stopRefreshing() {
@@ -62,10 +70,36 @@ function createTray() {
   tray.on('right-click', () => tray.popUpContextMenu(menu));
 }
 
-function registerIpc(lights) {
+function registerIpc(home, lights) {
+  const handlers = {
+    snapshot: () => home.snapshot(),
+    discover: async () => (await lights.discover()).length,
+    addByIp: async (ip) => {
+      await lights.addByIp(ip);
+    },
+    setLights: (ids, change) => home.setLights(ids, change),
+    updateLight: (id, changes) => home.updateLight(id, changes),
+    forgetLight: (id) => lights.forget(id),
+    identify: (id) => lights.identify(id),
+    saveRoom: (room) => home.saveRoom(room),
+    deleteRoom: (id) => home.deleteRoom(id),
+    saveGroup: (group) => home.saveGroup(group),
+    deleteGroup: (id) => home.deleteGroup(id),
+    saveScene: (scene) => home.saveScene(scene),
+    deleteScene: (id) => home.deleteScene(id),
+    applyScene: (id, lightIds) => home.applyScene(id, lightIds),
+    importScenes: (scenes) => home.importScenes(scenes),
+    saveAutomation: (automation) => home.saveAutomation(automation),
+    deleteAutomation: (id) => home.deleteAutomation(id),
+    runAutomation: (id) => home.runAutomation(id),
+    saveSettings: (settings) => home.saveSettings(settings),
+    getOpenAtLogin: () => app.getLoginItemSettings().openAtLogin,
+    setOpenAtLogin: (openAtLogin) => app.setLoginItemSettings({ openAtLogin: Boolean(openAtLogin) }),
+    openMainWindow: () => openMainWindow(),
+  };
   // Electron wraps errors thrown by handlers in extra text, so failures are returned as data.
-  const handle = (channel, handler) =>
-    ipcMain.handle(channel, async (_event, ...args) => {
+  for (const [name, handler] of Object.entries(handlers)) {
+    ipcMain.handle(name, async (_event, ...args) => {
       try {
         return { value: await handler(...args) };
       } catch (error) {
@@ -73,14 +107,7 @@ function registerIpc(lights) {
         return { error: { message: error.message, code: error.code ?? null } };
       }
     });
-
-  handle('lights:list', () => lights.list());
-  handle('lights:discover', () => lights.discover());
-  handle('lights:add', (ip) => lights.addByIp(ip));
-  handle('lights:set', (id, change) => lights.set(id, change));
-  handle('lights:rename', (id, name) => lights.rename(id, name));
-  handle('lights:forget', (id) => lights.forget(id));
-  handle('window:open-main', () => openMainWindow());
+  }
 }
 
 function logError(error) {

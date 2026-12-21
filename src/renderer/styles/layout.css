@@ -1,0 +1,64 @@
+/* The window frame. Sizes follow the 1360 × 1002 design. */
+.app { display: grid; grid: 44px minmax(0, 1fr) 36px / 210px minmax(0, 1fr); height: 100%; }
+
+.title-bar { grid-area: 1 / 1 / 2 / -1; display: flex; justify-content: flex-end; padding: 9px 23px 0; border-bottom: 1px solid var(--line); background: rgb(70 80 100 / 18%); -webkit-app-region: drag; }
+.title-bar time { font-size: 11px; line-height: 14px; text-align: right; color: #d5d3d6; }
+:root:not([data-platform='darwin']) .title-bar { padding-right: 160px; }
+
+.sidebar { grid-area: 2 / 1 / 4 / 2; display: flex; flex-direction: column; padding: 28px 11px 52px 13px; border-right: 1px solid rgb(255 255 255 / 6%); overflow: hidden; background: linear-gradient(180deg, rgb(43 36 39 / 92%), rgb(43 36 39 / 10%) 25%) 0 100% / 100% 408px no-repeat, var(--photo) 0 100% / 100% 408px no-repeat, linear-gradient(180deg, rgb(62 53 52 / 60%), rgb(43 36 39 / 92%) 55%); }
+.brand { display: flex; gap: 13px; height: 110px; padding: 2px 0 0 16px; }
+.brand strong { display: block; font-size: 27px; line-height: 42px; font-weight: 500; letter-spacing: -0.3px; }
+.brand div > span { display: block; width: 90px; margin: 4px 0 0 8px; font-size: 12px; line-height: 15px; color: #a9a2a2; }
+.nav-item { flex: none; display: flex; align-items: center; gap: 17px; height: 50px; margin-bottom: 6px; padding-left: 17px; border: 1px solid transparent; border-radius: 10px; font-size: 15px; }
+.nav-item:hover { background: rgb(255 255 255 / 5%); }
+.nav-item[aria-current] { border-color: #cf9a55; background: radial-gradient(120% 90% at 50% 0, #8a6540, #54402f); box-shadow: 0 0 14px rgb(243 178 90 / 22%), inset 0 0 14px rgb(255 200 120 / 14%); }
+.nav-item[aria-current] .icon { color: #ffd091; }
+.motto { flex: none; margin: auto 0 0 12px; font: italic 16px/21px 'Iowan Old Style', Georgia, serif; color: #d2c3b1; }
+.connection { flex: none; display: flex; align-items: center; gap: 12px; height: 60px; margin: 38px 0 0 10px; padding: 0 8px; border: 1px solid rgb(255 255 255 / 7%); border-radius: 11px; background: rgb(30 42 58 / 75%); font-size: 12px; line-height: 17px; color: #c3c7d2; position: relative; }
+.connection::before { content: ''; position: absolute; inset: -18px 5px auto 0; border-top: 1px solid var(--line); }
+.connection-logo { display: grid; place-items: center; width: 49px; height: 44px; border-radius: 10px; background: linear-gradient(160deg, #2f78b8, #1d4a78); font-size: 18px; font-weight: 700; color: #fff; }
+.connection div { display: grid; white-space: nowrap; }
+
+main { grid-area: 2 / 2 / 4 / 3; padding: 0 28px 44px 31px; overflow-y: auto; scrollbar-gutter: stable; margin-right: -10px; }
+footer { grid-area: 3 / 1 / 4 / -1; white-space: nowrap; z-index: 1; display: flex; align-items: center; padding: 0 23px 6px 25px; font-size: 11.5px; color: #a9acb6; pointer-events: none; background: linear-gradient(90deg, transparent 209px, rgb(17 22 31 / 88%) 210px); }
+footer > span + span:not(.footer-status)::before { content: '·'; margin: 0 9px; }
+footer > span:nth-child(2)::before { content: '' !important; border-left: 1px solid #5b606c; margin: 0 12px 0 14px !important; }
+footer .footer-status { margin-left: auto; margin-right: 28px; color: var(--text); }
+footer em { margin-left: 26px; width: 88px; white-space: normal; font: italic 13px/13px 'Snell Roundhand', 'Segoe Script', cursive; transform: rotate(-9deg); }
+
+.page-header { display: flex; align-items: flex-start; gap: 23px; height: 91px; padding-top: 21px; }
+.page-header > div:first-child { flex: 1; min-width: 0; }
+.page-header p, .room-header p { font-size: 14px; line-height: 20px; color: #b9bbc6; white-space: nowrap; }
+.search { position: relative; display: flex; align-items: center; width: 374px; height: 40px; border: 1px solid var(--line); border-radius: 10px; background: rgb(27 34 48 / 70%); }
+.search > .icon { position: absolute; left: 14px; }
+.search > input { width: 100%; height: 100%; padding: 0 12px 0 48px; border: 0; background: none; font-size: 13px; }
+.search-results { top: 46px; left: 0; right: 0; }
+.avatar { flex: none; display: grid; place-items: center; width: 42px; height: 42px; margin: -1px 0 0; border: 1.5px solid var(--accent); border-radius: 50%; background: #59412c; font-size: 15px; font-weight: 600; box-shadow: 0 0 10px rgb(243 178 90 / 30%); }
+
+.section-header { display: flex; align-items: center; gap: 20px; }
+.section-header > :last-child { margin-left: auto; }
+.section-header p { font-size: 12.5px; color: var(--muted); }
+.toolbar { display: flex; align-items: center; gap: 12px; }
+.toolbar > .filters { margin-right: auto; }
+.split { display: grid; align-items: start; }
+.row { display: flex; align-items: center; gap: 8px; }
+.row > :first-child { margin-right: auto; }
+.stack { display: grid; gap: 14px; }
+.hint { margin: 10px 0; font-size: 13px; color: var(--muted); }
+
+.error { position: sticky; top: 8px; z-index: 5; display: flex; justify-content: space-between; gap: 12px; margin: 8px 0; padding: 10px 14px; border: 1px solid #a14b4b; border-radius: 10px; background: #43242a; }
+.welcome { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; height: 100%; text-align: center; }
+.welcome p { max-width: 460px; color: var(--muted); }
+
+.popup { display: flex; flex-direction: column; height: 100%; padding: 18px; }
+.popup-header { display: flex; align-items: center; gap: 8px; }
+.popup-header > div { flex: 1; min-width: 0; }
+.popup-header strong, .popup-header small { display: block; }
+.popup-header strong, .popup-header select { font-size: 17px; font-weight: 600; }
+.popup-header select { max-width: 100%; padding: 0; border: 0; background: #1b202b; }
+.popup-header small { color: var(--muted); }
+.popup .controls { margin-top: 20px; gap: 20px; }
+.popup .swatches { justify-content: space-between; }
+.popup-scenes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto; }
+.popup .pill { height: 32px; padding: 0 11px; font-size: 12px; }
+.popup-empty { align-items: center; justify-content: center; gap: 14px; }
