@@ -4,12 +4,12 @@ import { BrightnessSlider, Controls } from '../components/Controls.jsx';
 import { Icon } from '../components/Icon.jsx';
 import { LightRow } from '../components/lights.jsx';
 import { PageHeader, SearchField, matches } from '../components/PageHeader.jsx';
+import { Photo } from '../components/Photo.jsx';
 import { RoomCard, RoomEditor, describeRoom, lightsInRoom, sortRooms } from '../components/rooms.jsx';
 import { ApplyButton, SceneTile, featured } from '../components/scenes.jsx';
 import { KINDS } from '../../shared/kinds.js';
 import { describeLook, isSceneActive, plural, sceneLights, summarize } from '../looks.js';
 import { useNavigation } from '../navigation.js';
-import { photo } from '../photos.js';
 import { DAY_NAMES, findTrouble, formatTime } from '../times.js';
 import { useHome } from '../useHome.js';
 
@@ -41,15 +41,15 @@ export function Home() {
 
       <div className="home-main">
         <section className="hero">
-          <img src={photo('hero-home')} alt="" />
+          <Photo name="hero-home" />
+          <button type="button" className="text-link" onClick={() => go('scenes')}>
+            All scenes
+          </button>
           <Mood all={all} active={active} />
           <div className="hero-scenes">
             {featured(scenes, 4).map((scene) => (
               <SceneTile key={scene.id} scene={scene} lights={sceneLights(scene, lights)} />
             ))}
-            <button type="button" className="all-scenes" onClick={() => go('scenes')}>
-              All scenes
-            </button>
           </div>
         </section>
         <section className="panel">
@@ -137,6 +137,7 @@ function describeNext(time) {
 
 function Mood({ all, active }) {
   const { lights } = useHome();
+  const { go } = useNavigation();
   const labels = new Set(lights.filter(({ online, state }) => online && state.on).map(({ state }) => describeLook(state)));
   const [title, text] = !all.online
     ? ['Lights offline', offlineAdvice(lights)]
@@ -147,8 +148,14 @@ function Mood({ all, active }) {
         : ['Your own mix', labels.size > 1 ? 'Different looks around the home.' : [...labels][0]];
   return (
     <div className="hero-text">
+      <span className="eyebrow">Scenes &amp; current mood</span>
       <h2>{title}</h2>
       <p>{text}</p>
+      {all.on && active && (
+        <Button icon="pencil" onClick={() => go('scenes', active.id)}>
+          Edit scene
+        </Button>
+      )}
     </div>
   );
 }

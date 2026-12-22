@@ -35,15 +35,24 @@ main { padding: 34px 20px 34px 30px; overflow-y: auto; scrollbar-gutter: stable;
 .search-results .apply { margin-left: auto; }
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
 .home-main { display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 16px; }
-.hero { position: relative; display: flex; flex-direction: column; justify-content: space-between; min-height: 360px; overflow: hidden; border: 1px solid #8a6a45; border-radius: 14px; }
-.hero > img { position: absolute; }
-.hero::before { content: ''; position: absolute; inset: 0; z-index: 1; background: radial-gradient(70% 90% at 0 0, rgb(18 14 18 / 88%), transparent); }
-.hero-text { position: relative; z-index: 1; padding: 24px; }
-.hero-text h2 { font-size: 32px; line-height: 1.15; }
+.hero { container-type: inline-size; --photo-height: 330px; position: relative; display: flex; flex-direction: column; justify-content: space-between; min-height: 412px; border: 1px solid #a37745; border-radius: 14px; }
+.hero > .photo::after { background: radial-gradient(65% 85% at 0 0, rgb(18 14 18 / 88%), transparent), radial-gradient(210px 90px at 100% 0, rgb(18 14 18 / 88%), transparent), linear-gradient(transparent 45%, rgb(24 18 18 / 65%) 75%); }
+.hero > .text-link { position: absolute; z-index: 2; top: 20px; right: 20px; }
+.hero-text { padding: 22px 24px; }
+.eyebrow { font-size: 11px; letter-spacing: 1.7px; text-transform: uppercase; }
+.hero-text h2 { margin-top: 14px; font-size: 34px; line-height: 1.2; }
 .hero-text p { margin-top: 4px; font-size: 16px; }
-.hero-scenes { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(4, 1fr) 84px; gap: 10px; padding: 40px 16px 16px; background: linear-gradient(transparent, rgb(18 14 18 / 72%) 60%); }
-.all-scenes { border: 1px solid var(--line-strong); border-radius: 11px; background: rgb(20 23 32 / 60%); text-align: center; }
-.all-scenes:hover { background: rgb(60 66 84 / 70%); }
+.hero-text .button { margin-top: 14px; border-color: #b98549; border-radius: 20px; }
+.hero-scenes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding: 0 16px 16px; }
+/* Fewer scenes, so that their names stay whole. */
+@container (max-width: 660px) {
+  .hero-scenes { grid-template-columns: repeat(3, 1fr); }
+  .hero-scenes > :nth-child(4) { display: none; }
+}
+@container (max-width: 500px) {
+  .hero-scenes { grid-template-columns: repeat(2, 1fr); }
+  .hero-scenes > :nth-child(3) { display: none; }
+}
 .agent-card { display: flex; align-items: center; gap: 14px; margin-top: 16px; padding: 13px 16px; border: 1px solid #4f6d96; border-radius: 14px; background: #1d2838; }
 .agent-card > div { flex: 1; }
 .agent-card .tile { background: #2b3c56; color: #a9cdfb; }
@@ -76,7 +85,7 @@ main { padding: 34px 20px 34px 30px; overflow-y: auto; scrollbar-gutter: stable;
 .scene-card { --photo-height: 178px; position: relative; display: flex; flex-direction: column; height: 252px; padding: 14px; border: 1.5px solid var(--line-strong); border-radius: 14px; }
 .scene-card .heart { position: absolute; top: 8px; right: 8px; }
 .scene-card strong { margin-top: auto; font-size: 16px; }
-.scene-card strong, .scene-card > small, .scene-tile strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scene-card strong, .scene-card > small, .scene-tile strong, .scene-tile small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .scene-card[data-active='true'], .scene-tile[data-active='true'], .effect-card[data-active='true'] { border-color: var(--accent); }
 .scene-actions { display: flex; gap: 8px; margin-top: 12px; }
 .scene-actions .apply { flex: 1; }
@@ -84,8 +93,14 @@ main { padding: 34px 20px 34px 30px; overflow-y: auto; scrollbar-gutter: stable;
 .scene-card:has([aria-expanded='true']) { z-index: 2; }
 .scene-card .scene-actions { z-index: 2; }
 .scene-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
-.scene-tile { --photo-height: 108px; position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 7px; height: 154px; padding: 10px; border: 1.5px solid var(--line-strong); border-radius: 11px; font-size: 14px; }
-.scene-tile .apply { height: 36px; }
+.scene-tile { --photo-height: 108px; position: relative; display: flex; align-items: flex-end; gap: 8px; height: 138px; padding: 10px 10px 11px 12px; border: 1.5px solid var(--line-strong); border-radius: 11px; font-size: 14px; }
+.scene-tile > div { flex: 1; }
+.scene-tile strong, .scene-tile small { display: block; }
+.scene-tile small { font-size: 12px; }
+.scene-tile[data-active='true'] { box-shadow: 0 0 0 1px var(--accent), 0 0 14px rgb(243 178 90 / 30%); }
+.play { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid rgb(255 255 255 / 28%); border-radius: 50%; background: rgb(48 53 66 / 75%); }
+.play:hover:enabled { border-color: var(--accent); background: #6d5037; }
+.play[aria-pressed='true'] { border-color: var(--accent); background: var(--accent); color: #2b1d0c; }
 .effect-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
 .effect-card { display: grid; gap: 26px; padding: 14px; border: 1.5px solid var(--line-strong); border-radius: 14px; background: radial-gradient(130px 90px at 85% 0, color-mix(in srgb, var(--light) 75%, transparent), transparent), linear-gradient(#171b25a0, #171b25d0), var(--dark); background-origin: border-box; }
 .scene-picture { --photo-height: 330px; display: grid; gap: 16px; align-content: end; min-height: 440px; }
@@ -140,9 +155,7 @@ main { padding: 34px 20px 34px 30px; overflow-y: auto; scrollbar-gutter: stable;
   main { padding-left: 22px; padding-right: 12px; }
   .stats { grid-template-columns: 1fr 1fr; }
   .home-main, .columns { grid-template-columns: minmax(0, 1fr); }
-  .hero-scenes { grid-template-columns: repeat(4, 1fr); }
-  .all-scenes { grid-column: 1 / -1; height: 40px; }
-  .home-rooms { grid-template-columns: 1fr 1fr; }
+    .home-rooms { grid-template-columns: 1fr 1fr; }
   .home-rooms > :nth-child(4):not(.add-tile) { display: grid; }
   .automation-row .light-name { flex: 1; }
   .automation-row .effect { display: none; }

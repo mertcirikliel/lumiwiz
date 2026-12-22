@@ -1,6 +1,7 @@
 import { describeLook, isSceneActive } from '../looks.js';
 import { useHome } from '../useHome.js';
 import { Menu } from './basics.jsx';
+import { Icon } from './Icon.jsx';
 import { Photo } from './Photo.jsx';
 
 export function ApplyButton({ active, disabled, name, onClick }) {
@@ -16,10 +17,23 @@ export function SceneTile({ scene, lights, lightIds = null }) {
   const { call } = useHome();
   const active = isSceneActive(scene, lights);
   return (
-    <article className="scene-tile" data-active={active} title={describeLook(scene.look)}>
+    <article className="scene-tile" data-active={active}>
       <Photo name={scene.photo} />
-      <strong>{scene.name}</strong>
-      <ApplyButton active={active} name={scene.name} disabled={!lights.some(({ online }) => online)} onClick={() => call('applyScene', scene.id, lightIds)} />
+      <div>
+        <strong>{scene.name}</strong>
+        <small>{describeLook({ ...scene.look, dimming: null })}</small>
+      </div>
+      <button
+        type="button"
+        className="play"
+        aria-label={`Apply ${scene.name}`}
+        title={active ? 'Applied' : 'Apply'}
+        aria-pressed={active}
+        disabled={!lights.some(({ online }) => online)}
+        onClick={() => call('applyScene', scene.id, lightIds)}
+      >
+        <Icon name={active ? 'check' : 'play'} size={16} filled={!active} />
+      </button>
     </article>
   );
 }
