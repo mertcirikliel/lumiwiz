@@ -1,17 +1,17 @@
 import { useState } from 'react';
-import { Button, StatCard } from '../components/basics.jsx';
-import { Controls } from '../components/Controls.jsx';
-import { Icon, SignalBars } from '../components/Icon.jsx';
-import { PageHeader, matches } from '../components/PageHeader.jsx';
-import { RoomEditor, RoomTile, lightsInRoom } from '../components/rooms.jsx';
-import { isSceneActive, plural, sceneLights, summarize } from '../looks.js';
-import { photo } from '../photos.js';
+import { Button, StatCard, Toggle } from '../components/basics.jsx';
+import { BrightnessSlider, Controls } from '../components/Controls.jsx';
+import { Icon } from '../components/Icon.jsx';
+import { LightRow } from '../components/lights.jsx';
+import { PageHeader, SearchField, matches } from '../components/PageHeader.jsx';
+import { Photo } from '../components/Photo.jsx';
+import { RoomCard, RoomEditor, describeRoom, lightsInRoom, sortRooms } from '../components/rooms.jsx';
+import { ApplyButton, SceneTile, featured } from '../components/scenes.jsx';
+import { KINDS } from '../../shared/kinds.js';
+import { describeLook, isSceneActive, plural, sceneLights, summarize } from '../looks.js';
+import { useNavigation } from '../navigation.js';
+import { DAY_NAMES, findTrouble, formatTime } from '../times.js';
 import { useHome } from '../useHome.js';
-
-// WiZ bulbs do not report their power use, so this assumes a typical 8.5 W bulb.
-const FULL_WATTS = 8.5;
-
-const MOODS = { cozy: ['Cozy & Relaxed', 'Warm lights, peaceful vibes.'] };
 
 function greeting() {
   const hour = new Date().getHours();
@@ -20,96 +20,78 @@ function greeting() {
   return 'Good evening!';
 }
 
-export function Home({ go }) {
-  const { lights, rooms, scenes, call } = useHome();
+export function Home() {
+  const { lights, rooms, scenes, agentsAllowed, agentCardHidden, call, change } = useHome();
+  const { go } = useNavigation();
   const [search, setSearch] = useState('');
   const [addingRoom, setAddingRoom] = useState(false);
 
   const all = summarize(lights);
-  const offline = lights.filter(({ online }) => !online).length;
-  const activeRooms = rooms.filter((room) => summarize(lightsInRoom(lights, room)).on).length;
-  const activeScenes = scenes.filter((scene) => isSceneActive(scene, sceneLights(scene, lights)));
-  const watts = Math.round(lights.reduce((sum, { online, state }) => sum + (online && state.on ? (FULL_WATTS * (state.dimming ?? 100)) / 100 : 0), 0));
-  const featured = [...scenes].sort((a, b) => ORDER(a) - ORDER(b)).slice(0, 4);
-  const active = activeScenes[0];
-  const [mood, moodText] = !all.online ? ['Lights offline', offlineAdvice(lights)] : !all.on ? ['Lights off', 'Resting until you need them.'] : active ? (MOODS[active.id] ?? [active.name, active.description]) : [all.label, `Set to ${all.dimming}% brightness.`];
-
-  const results = [
-    ...lights.map(({ id, name }) => ({ key: id, name, icon: 'bulb', onSelect: () => go('devices', id) })),
-    ...rooms.map(({ id, name }) => ({ key: id, name, icon: 'home', onSelect: () => go('rooms', id) })),
-    ...scenes.map(({ id, name }) => ({ key: id, name, icon: 'sparkle', onSelect: () => go('scenes', id) })),
-  ].filter(({ name }) => matches(search, name));
+  const allName = lights.length === 1 ? lights[0].name : 'All lights';
+  const active = scenes.find((scene) => isSceneActive(scene, sceneLights(scene, lights)));
 
   return (
     <>
-      <PageHeader title={greeting()} subtitle={all.on ? 'Your home looks cozy.' : 'Your lights are resting.'} placeholder="Search devices, rooms, or scenes..." search={search} onSearch={setSearch} results={results} onOpenSettings={() => go('settings')} />
-
-      <div className="stats">
-        <StatCard icon="bulb" value={lights.length} label="Connected lights" note={offline ? `${offline} offline` : 'All online'} dot={offline ? 'red' : 'green'} />
-        <StatCard icon="home" tone="warm" value={activeRooms} label="Active rooms" note={`of ${plural(rooms.length, 'room')}`} />
-        <StatCard icon="circlePlay" tone="warm" value={activeScenes.length} label="Active scenes" note={active ? active.name : 'None right now'} />
-        <StatCard icon="leaf" tone="green" value={`${watts} W`} label="Energy usage" note="Estimate, right now" aside={<SignalBars bars={Math.ceil((watts / (lights.length * FULL_WATTS)) * 4)} />} />
-      </div>
+      <PageHeader title={greeting()}>
+        <SearchField value={search} onChange={setSearch} label="Find a light, room or scene">
+          {search.trim() && <SearchResults search={search} />}
+        </SearchField>
+      </PageHeader>
+      <Stats all={all} active={active} />
 
       <div className="home-main">
-        <section className="hero" style={{ '--photo': `url(${photo('hero-home')})` }}>
-          <div className="hero-text">
-            <span className="eyebrow">Scenes &amp; current mood</span>
-            <h2>{mood}</h2>
-            <p>{moodText}</p>
-            <Button icon="sparkle" variant="glow" onClick={() => go('scenes', active?.id)}>
-              Edit Mood
-            </Button>
-          </div>
+        <section className="hero">
+          <Photo name="hero-home" />
+          <button type="button" className="text-link" onClick={() => go('scenes')}>
+            All scenes
+          </button>
+          <Mood all={all} active={active} />
           <div className="hero-scenes">
-            {featured.map((scene) => (
-              <button key={scene.id} type="button" className="mini-scene" aria-pressed={activeScenes.includes(scene)} disabled={!all.online} onClick={() => call('applyScene', scene.id)}>
-                <img src={photo(scene.photo)} alt="" />
-                <span>
-                  <strong>{scene.name}</strong>
-                  <small>{scene.description}</small>
-                </span>
-                <i className="play">
-                  <Icon name="play" size={16} filled />
-                </i>
-              </button>
+            {featured(scenes, 4).map((scene) => (
+              <SceneTile key={scene.id} scene={scene} lights={sceneLights(scene, lights)} />
             ))}
-            <button type="button" className="mini-scene mini-scene-more" onClick={() => go('scenes')}>
-              <i className="play">
-                <Icon name="more" />
-              </i>
-              More scenes
-            </button>
           </div>
         </section>
-
-        <section className="panel quick-panel">
-          <div className="panel-header">
-            <h2>Quick Control</h2>
-            <Button icon="bulb" disabled={!all.online} onClick={() => call('setLights', all.ids, { on: true })}>
-              All On
-            </Button>
-            <Button icon="power" variant="blue" disabled={!all.online} onClick={() => call('setLights', all.ids, { on: false })}>
-              All Off
-            </Button>
+        <section className="panel">
+          <div className="row">
+            <h2>{allName}</h2>
+            <Toggle checked={all.on} disabled={!all.online} label={allName} onChange={(on) => change(all, { on })} />
           </div>
-          <Controls target={all} onChange={(change) => call('setLights', all.ids, change)} />
+          <Controls target={all} onChange={(patch) => change(all, patch)} />
         </section>
       </div>
+
+      {!agentsAllowed && !agentCardHidden && (
+        <section className="agent-card">
+          <span className="tile">
+            <Icon name="robot" size={22} />
+          </span>
+          <div>
+            <strong>Control your lights by asking an AI</strong>
+            <small>Connect ChatGPT, Claude or another agent, then say things like “make my room cozy”.</small>
+          </div>
+          <Button variant="primary" onClick={() => go('settings', 'agents')}>
+            Connect an agent
+          </Button>
+          <button type="button" className="square" aria-label="Hide this" title="Hide this" onClick={() => call('hideAgentCard')}>
+            <Icon name="close" size={18} />
+          </button>
+        </section>
+      )}
 
       <div className="section-header">
         <h2>Rooms</h2>
         <button type="button" className="text-link" onClick={() => go('rooms')}>
-          View All
+          {rooms.length > 1 ? `All ${rooms.length} rooms` : 'Open rooms'}
         </button>
       </div>
-      <div className="room-tiles">
-        {rooms.slice(0, 6).map((room) => (
-          <RoomTile key={room.id} room={room} onOpen={() => go('rooms', room.id)} />
+      <div className="room-cards home-rooms">
+        {sortRooms(rooms).map((room) => (
+          <RoomCard key={room.id} room={room} />
         ))}
-        {rooms.length < 6 && (
+        {rooms.length < 3 && (
           <button type="button" className="add-tile" onClick={() => setAddingRoom(true)}>
-            <Icon name="plus" size={24} />
+            <Icon name="plus" size={22} />
             Add a room
           </button>
         )}
@@ -119,9 +101,114 @@ export function Home({ go }) {
   );
 }
 
-// The four scenes shown on Home keep the design's order. Favorites come before the rest.
-const FIRST = ['cozy', 'focus', 'movie', 'sunset'];
-const ORDER = ({ id, favorite, custom }) => (custom && favorite ? -1 : FIRST.includes(id) ? FIRST.indexOf(id) : 10);
+function Stats({ all, active }) {
+  const { lights, rooms, automations } = useHome();
+  const offline = lights.filter(({ online }) => !online);
+  const activeRooms = rooms.filter((room) => summarize(lightsInRoom(lights, room)).on).length;
+  const troubled = automations.find(findTrouble);
+  const [next] = automations.filter(({ nextRun }) => nextRun).sort((a, b) => a.nextRun - b.nextRun);
+  return (
+    <div className="stats">
+      <StatCard
+        icon="bulb"
+        value={lights.length === 1 ? (all.on ? '1 light on' : '1 light, off') : `${all.onCount} of ${lights.length} lights on`}
+        note={offline.length === 0 ? 'All online' : offline.length === 1 ? `${offline[0].name} offline` : `${offline.length} offline`}
+        tone={offline.length ? 'bad' : 'good'}
+      />
+      <StatCard icon="home" value={plural(activeRooms, 'active room')} note={`of ${plural(rooms.length, 'room')}`} />
+      <StatCard icon="sparkle" value={active ? active.name : 'No scene'} note={active ? 'Active scene' : all.on ? 'Lights set by hand' : 'Lights are off'} />
+      {troubled ? (
+        <StatCard icon="clock" value={troubled.name} note={findTrouble(troubled)} tone="bad" />
+      ) : (
+        <StatCard icon="clock" value={next ? next.name : 'No automation'} note={next ? `Next, ${describeNext(next.nextRun)}` : 'Nothing is scheduled'} />
+      )}
+    </div>
+  );
+}
+
+function describeNext(time) {
+  const date = new Date(time);
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const clock = formatTime(date);
+  if (date.toDateString() === new Date().toDateString()) return `at ${clock}`;
+  return date.toDateString() === tomorrow.toDateString() ? `tomorrow at ${clock}` : `${DAY_NAMES[date.getDay()]} at ${clock}`;
+}
+
+function Mood({ all, active }) {
+  const { lights } = useHome();
+  const { go } = useNavigation();
+  const labels = new Set(lights.filter(({ online, state }) => online && state.on).map(({ state }) => describeLook(state)));
+  const [title, text] = !all.online
+    ? ['Lights offline', offlineAdvice(lights)]
+    : !all.on
+      ? ['Lights off', 'Resting until you need them.']
+      : active
+        ? [active.name, describeLook(active.look)]
+        : ['Your own mix', labels.size > 1 ? 'Different looks around the home.' : [...labels][0]];
+  return (
+    <div className="hero-text">
+      <span className="eyebrow">Scenes &amp; current mood</span>
+      <h2>{title}</h2>
+      <p>{text}</p>
+      {all.on && active && (
+        <Button icon="pencil" onClick={() => go('scenes', active.id)}>
+          Edit scene
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** Lights, rooms and scenes that match, each with its main control. */
+function SearchResults({ search }) {
+  const { lights, rooms, scenes, call, change } = useHome();
+  const { go } = useNavigation();
+  const roomOf = ({ roomId }) => rooms.find(({ id }) => id === roomId)?.name;
+  const foundLights = lights.filter((light) => matches(search, light.name, KINDS[light.kind], roomOf(light)));
+  const foundRooms = rooms.filter(({ name }) => matches(search, name));
+  const foundScenes = scenes.filter(({ name }) => matches(search, name));
+  return (
+    <div className="search-results">
+      {foundRooms.map((room) => {
+        const target = summarize(lightsInRoom(lights, room));
+        return (
+          <div key={room.id} className="light-row">
+            <button type="button" className="light-name" onClick={() => go('rooms', room.id)}>
+              <span className="tile">
+                <Icon name="home" size={22} />
+              </span>
+              <span>
+                <strong>{room.name}</strong>
+                <small>{describeRoom(target)}</small>
+              </span>
+            </button>
+            <BrightnessSlider target={target} name={room.name} onChange={(patch) => change(target, patch)} />
+            <Toggle checked={target.on} disabled={!target.online} label={room.name} onChange={(on) => change(target, { on })} />
+          </div>
+        );
+      })}
+      {foundLights.map((light) => (
+        <LightRow key={light.id} light={light} showRoom />
+      ))}
+      {foundScenes.map((scene) => (
+        <div key={scene.id} className="light-row">
+          <span className="light-name">
+            <span className="tile">
+              <Icon name="sparkle" size={22} />
+            </span>
+            <span>
+              <strong>{scene.name}</strong>
+              <small>{describeLook(scene.look)}</small>
+            </span>
+          </span>
+          <ApplyButton name={scene.name} active={isSceneActive(scene, sceneLights(scene, lights))} disabled={!lights.some(({ online }) => online)} onClick={() => call('applyScene', scene.id)} />
+        </div>
+      ))}
+      {foundLights.length + foundRooms.length + foundScenes.length === 0 && <p className="hint">Nothing found.</p>}
+    </div>
+  );
+}
 
 /** macOS reports a blocked app and an unreachable light with the same error, so this only suggests the cause. */
 function offlineAdvice(lights) {

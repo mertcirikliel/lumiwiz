@@ -17,7 +17,7 @@ npm start
 
 Your computer and light must be on the same home network. The computer can use Wi-Fi or Ethernet. In the WiZ app, turn on local communication and all controls under Settings > Security. If they are off, the light refuses commands.
 
-Closing the window keeps Lumiwiz running in the menu bar, so automations still run. They do not run while the computer sleeps or after you quit. Click the bulb icon for Quick Control, or right-click it to quit.
+Closing the window keeps Lumiwiz running in the menu bar, so automations still run. They do not run while the computer sleeps or after you quit. Click the bulb icon for quick controls, or right-click it to quit.
 
 ### If macOS blocks the connection
 
@@ -25,7 +25,7 @@ Allow local network access under System Settings > Privacy & Security > Local Ne
 
 ## Use it with AI agents
 
-Open **AI Agents** in the app. **Connect** sets up ChatGPT or Claude on the same computer. For any other agent, **Copy instructions** gives you a message to paste into its chat. The agent can then control your lights and edit rooms, scenes and automations, or help you set everything up for the first time. It cannot change app settings.
+Open **Settings** in the app. **Connect** sets up ChatGPT or Claude on the same computer. For any other agent, **Copy instructions** gives you a message to paste into its chat. The agent can then control your lights and edit rooms, scenes and automations, or help you set everything up for the first time. It cannot change app settings.
 
 Everything stays on your computer. Agents that run in the cloud can use Lumiwiz only if they can run commands on your computer.
 
@@ -48,8 +48,13 @@ The button also installs a command you can use yourself:
 - `src/agent` is what AI agents use: the command list, the guide, the command line and the MCP server. They run outside the app and reach it over a local socket. Add a command to `commands.js` and it appears everywhere. Packaged builds must keep Electron's `runAsNode` fuse on, because the command line depends on it.
 - `src/renderer` is the React UI. It reaches the main process only through `src/main/preload.cjs`.
 
+A photo for a room or scene goes in `src/renderer/photos`, with a copy 32 pixels wide in `photos/blur` that shows behind the controls on a card.
+
 ## Not supported yet
 
 - Signed commands, which some newer WiZ firmware may require
-- Energy readings: the figure on Home is an estimate that assumes 8.5 W bulbs
 - Installers
+
+## Credits
+
+The city list used for sunrise and sunset comes from [GeoNames](https://www.geonames.org), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It is shortened to larger cities.

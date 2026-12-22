@@ -18,18 +18,18 @@ export function Button({ icon, variant, children, ...props }) {
   );
 }
 
-export function StatCard({ icon, tone = 'plain', value, label, note, dot, aside }) {
+export function StatCard({ icon, value, note, tone }) {
   return (
     <div className="stat">
-      <span className={`tile tile-${tone}`}>
-        <Icon name={icon} size={26} />
+      <span className="tile">
+        <Icon name={icon} size={22} />
       </span>
       <div>
-        <strong>{value}</strong>
-        <span>{label}</span>
-        <small className={dot ? `dot dot-${dot}` : undefined}>{note}</small>
+        <strong title={value}>{value}</strong>
+        <small className={tone} title={note}>
+          {note}
+        </small>
       </div>
-      {aside && <span className="stat-aside">{aside}</span>}
     </div>
   );
 }
@@ -37,26 +37,25 @@ export function StatCard({ icon, tone = 'plain', value, label, note, dot, aside 
 export function Heart({ active, onChange, label }) {
   return (
     <button type="button" className="heart" aria-pressed={active} aria-label={`Favorite ${label}`} onClick={() => onChange(!active)}>
-      <Icon name="heart" size={22} filled={active} />
+      <Icon name="heart" size={20} filled={active} />
     </button>
   );
 }
 
-/** Pill buttons that filter a list. */
-export function Filters({ options, value, onChange }) {
+/** Buttons for choosing one of a few options, given as { id, name }. */
+export function Choice({ options, value, onChange, label, className = 'pills' }) {
   return (
-    <div className="filters">
-      {options.map(({ id, name, icon, dot }) => (
+    <div className={className} role="group" aria-label={label}>
+      {options.map(({ id, name }) => (
         <button key={id} type="button" className="pill" aria-pressed={id === value} onClick={() => onChange(id)}>
-          {icon && <Icon name={icon} size={17} />}
-          <span className={dot ? `dot dot-${dot}` : undefined}>{name}</span>
+          {name}
         </button>
       ))}
     </div>
   );
 }
 
-/** A button that opens a small menu. Items are { name, icon, onSelect, danger, disabled }. */
+/** A button that opens a small menu. Items are { name, icon, onSelect, danger, disabled }, with an id if names can repeat. */
 export function Menu({ trigger, label, className = 'icon-button', items }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
@@ -81,9 +80,9 @@ export function Menu({ trigger, label, className = 'icon-button', items }) {
       </button>
       {open && (
         <div className="menu-items" role="menu">
-          {items.map(({ name, icon, onSelect, danger, disabled }) => (
+          {items.map(({ id, name, icon, onSelect, danger, disabled }) => (
             <button
-              key={name}
+              key={id ?? name}
               type="button"
               role="menuitem"
               className={danger ? 'danger' : undefined}
@@ -103,9 +102,15 @@ export function Menu({ trigger, label, className = 'icon-button', items }) {
   );
 }
 
-export function Modal({ title, onClose, onSubmit, submitLabel = 'Save', onDelete, children }) {
+/** A ref for a dialog that opens over the page as soon as it is drawn. */
+export function useModal() {
   const ref = useRef(null);
   useEffect(() => ref.current.showModal(), []);
+  return ref;
+}
+
+export function Modal({ title, onClose, onSubmit, submitLabel = 'Save', onDelete, children }) {
+  const ref = useModal();
   return (
     <dialog ref={ref} className="modal" onClose={onClose}>
       <form
@@ -141,10 +146,9 @@ export function Field({ label, children }) {
   );
 }
 
-export function Select({ value, onChange, options, label, icon }) {
+export function Select({ value, onChange, options, label }) {
   return (
     <span className="select">
-      {icon && <Icon name={icon} size={18} />}
       <select value={value} aria-label={label} onChange={(event) => onChange(event.target.value)}>
         {options.map((option) => (
           <option key={option.value} value={option.value}>

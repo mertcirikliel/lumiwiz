@@ -34,6 +34,18 @@ test('discovers a light with its details and state', async (t) => {
   assert.equal(JSON.parse(fs.readFileSync(file)).lights[0].ip, '127.0.0.1');
 });
 
+test('a removed light stays away until the user searches, and keeps its name and room', async (t) => {
+  const { lights } = await setUp(t);
+  const [{ id }] = await lights.discover();
+  lights.update(id, { name: 'Desk', roomId: 'office', kind: 'floor' });
+  lights.forget(id);
+  await lights.refresh();
+  assert.deepEqual(lights.list(), []);
+  const [light] = await lights.discover();
+  assert.deepEqual([light.name, light.roomId, light.kind, light.online], ['Desk', 'office', 'floor', true]);
+  assert.deepEqual(lights.store.data.removedLights, []);
+});
+
 test('resends a command when a packet is lost', async (t) => {
   const { bulb, client } = await setUp(t, { dropFirst: 2 });
   await client.request('127.0.0.1', 'setPilot', { state: false });
@@ -121,4 +133,13 @@ test('an unreachable network does not stop the scan', async (t) => {
   client.getBroadcastAddresses = () => ['not an address', '127.0.0.1'];
   assert.equal((await client.discover(300)).length, 1);
   assert.ok(errors.length > 0);
+});
+
+test('a lamp saved by an earlier version becomes a desk lamp', () => {
+  const client = new WizClient({ getBroadcastAddresses: () => [] });
+  const store = { data: { lights: [{ id: 'aabbccddeeff', ip: '127.0.0.1', name: 'Lamp', kind: 'lamp' }] }, save() {} };
+  const lights = new Lights(client, store);
+  assert.equal(lights.list()[0].kind, 'desk');
+  assert.throws(() => lights.update('aabbccddeeff', { kind: 'lamp' }), /kind/);
+  client.close();
 });

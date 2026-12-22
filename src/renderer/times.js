@@ -1,3 +1,5 @@
+import { describeLook } from './looks.js';
+
 // The interface is in English, but uses the computer's 12 or 24 hour clock.
 const { hour12 } = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions();
 const clock = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', hourCycle: hour12 ? 'h12' : 'h23' });
@@ -27,3 +29,18 @@ export function describeTrigger({ trigger, days }) {
   const which = name === 'Specific days' ? WEEK.filter((day) => days.includes(day)).map((day) => DAY_NAMES[day]).join(', ') || 'Never' : name;
   return `${which} ${when}`;
 }
+
+/** What needs the user's attention: a setup that can never work, or a last run that failed. */
+export const findTrouble = ({ enabled, problem, lastRun }) => (enabled ? (problem ?? lastRun?.problem) : null);
+
+function describeAction({ roomId, set }, rooms, scenes) {
+  const room = roomId && (rooms.find(({ id }) => id === roomId)?.name ?? 'A deleted room');
+  const verb = (word) => (room ? `${room} ${word}s` : `All lights ${word}`);
+  if (set.scene) return `${verb('show')} ${scenes.find(({ id }) => id === set.scene)?.name ?? 'a deleted scene'}`;
+  if (set.on === false) return `${verb('turn')} off`;
+  const look = describeLook(set);
+  return `${verb('turn')} ${look[0].toLowerCase()}${look.slice(1)}`;
+}
+
+/** What an automation does, e.g. "All lights turn warm white, 80%". */
+export const describeActions = (actions, rooms, scenes) => actions.map((action) => describeAction(action, rooms, scenes)).join(', then ') || 'Nothing yet';

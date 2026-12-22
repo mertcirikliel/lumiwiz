@@ -1,9 +1,9 @@
 import { EventEmitter } from 'node:events';
 import net from 'node:net';
+import { KINDS } from '../shared/kinds.js';
 import { cleanName } from './store.js';
 import { applyPilot, buildPilot, parseFeatures, parseKelvin, parsePilot } from './wiz/protocol.js';
 
-const KINDS = ['bulb', 'lamp', 'strip'];
 const ACTIVITY_LIMIT = 20;
 
 /**
@@ -14,6 +14,7 @@ const ACTIVITY_LIMIT = 20;
 export class Lights extends EventEmitter {
   #lights = new Map();
   #scan = null;
+  #restoreRemoved = false;
 
   constructor(client, store) {
     super();
@@ -26,10 +27,15 @@ export class Lights extends EventEmitter {
     return [...this.#lights.values()].map(({ queued, sending, revision, ...light }) => light);
   }
 
-  /** Scans the network. Calls made during a scan share its result. */
-  discover() {
+  /**
+   * Scans the network. Calls made during a scan share its result.
+   * Lights the user removed come back only when the user asks for the scan.
+   */
+  discover({ restoreRemoved = true } = {}) {
+    this.#restoreRemoved ||= restoreRemoved;
     this.#scan ??= this.#discover().finally(() => {
       this.#scan = null;
+      this.#restoreRemoved = false;
     });
     return this.#scan;
   }
@@ -38,19 +44,19 @@ export class Lights extends EventEmitter {
     if (!net.isIPv4(ip)) throw new Error('Enter an IP address such as 192.168.1.20');
     const { mac } = await this.client.request(ip, 'getPilot');
     if (typeof mac !== 'string') throw new Error('That device is not a WiZ light');
-    await this.#register({ ip, mac });
+    await this.#register({ ip, mac }, true);
     this.#save();
     this.#changed();
     return this.list();
   }
 
-  /** Changes what the user can edit: name, room and kind (bulb, lamp or strip). */
+  /** Changes what the user can edit: name, room and kind. */
   update(id, { name, roomId, kind }) {
     const light = this.#get(id);
     if (name !== undefined) light.name = cleanName(name);
     if (roomId !== undefined) light.roomId = roomId;
     if (kind !== undefined) {
-      if (!KINDS.includes(kind)) throw new Error('Unknown kind of light');
+      if (!Object.hasOwn(KINDS, kind)) throw new Error('Unknown kind of light');
       light.kind = kind;
     }
     this.#save();
@@ -62,8 +68,11 @@ export class Lights extends EventEmitter {
     await this.client.request(this.#get(id).ip, 'pulse', { delta: -60, duration: 900 });
   }
 
+  /** Removes a light, and remembers its name and room in case the user adds it again. */
   forget(id) {
+    const { name, roomId, kind } = this.#get(id);
     this.#lights.delete(id);
+    this.store.data.removedLights = [...this.#removed(), { id, name, roomId, kind }];
     this.#save();
     this.#changed();
   }
@@ -95,23 +104,26 @@ export class Lights extends EventEmitter {
   async refresh() {
     const lights = [...this.#lights.values()];
     // At first launch macOS may still be asking for network permission, so keep looking.
-    if (lights.length === 0) await this.discover();
+    if (lights.length === 0) await this.discover({ restoreRemoved: false });
     await Promise.all(lights.map((light) => this.#read(light)));
-    if (lights.some((light) => !light.online)) await this.discover();
+    if (lights.some((light) => !light.online)) await this.discover({ restoreRemoved: false });
   }
 
   async #discover() {
     const found = await this.client.discover();
-    await Promise.all(found.map((device) => this.#register(device)));
+    await Promise.all(found.map((device) => this.#register(device, this.#restoreRemoved)));
     this.#save();
     this.#changed();
     return this.list();
   }
 
-  async #register({ ip, mac }) {
+  async #register({ ip, mac }, restoreRemoved) {
     let light = this.#lights.get(mac);
     if (!light) {
-      light = this.#add({ id: mac, ip, name: `Light ${mac.slice(-4).toUpperCase()}` });
+      const removed = this.#removed().find(({ id }) => id === mac);
+      if (removed && !restoreRemoved) return;
+      this.store.data.removedLights = this.#removed().filter(({ id }) => id !== mac);
+      light = this.#add({ name: `Light ${mac.slice(-4).toUpperCase()}`, ...removed, id: mac, ip });
     }
     light.ip = ip;
     if (!light.model) await this.#identify(light);
@@ -180,7 +192,8 @@ export class Lights extends EventEmitter {
       ip,
       name,
       roomId,
-      kind,
+      // Versions before 0.4 had one kind for all lamps.
+      kind: kind === 'lamp' ? 'desk' : kind,
       model,
       firmware,
       features: features ?? parseFeatures(),
@@ -197,6 +210,10 @@ export class Lights extends EventEmitter {
     };
     this.#lights.set(id, light);
     return light;
+  }
+
+  #removed() {
+    return this.store.data.removedLights ?? [];
   }
 
   #get(id) {

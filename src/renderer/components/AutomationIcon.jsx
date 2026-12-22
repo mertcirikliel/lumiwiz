@@ -1,12 +1,11 @@
 import { Icon } from './Icon.jsx';
 
-const TONES = { sun: 'gold', sunset: 'orange', moon: 'blue', calendar: 'blue', briefcase: 'blue', home: 'warm' };
-export const AUTOMATION_ICONS = Object.keys(TONES);
+const ICONS = ['sun', 'sunset', 'moon', 'calendar', 'briefcase', 'home'];
 
-export function AutomationIcon({ name, size = 28 }) {
+export function AutomationIcon({ name }) {
   return (
-    <span className={`tile tile-${TONES[name] ?? 'gold'}`}>
-      <Icon name={name in TONES ? name : 'sun'} size={size} />
+    <span className="tile">
+      <Icon name={ICONS.includes(name) ? name : 'clock'} size={22} />
     </span>
   );
 }

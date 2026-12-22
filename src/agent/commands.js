@@ -2,6 +2,7 @@
 // from this list. App settings are left out on purpose: only the user changes those.
 import { adaptChange, applyPilot, buildPilot } from '../main/wiz/protocol.js';
 import { AgentError, describeFailure, explain } from '../shared/errors.js';
+import { KINDS } from '../shared/kinds.js';
 import { WIZ_SCENES } from '../shared/wizScenes.js';
 
 export const ROOM_PHOTOS = ['bathroom', 'bedroom', 'kitchen', 'living', 'myroom', 'workspace'];
@@ -113,7 +114,7 @@ export const COMMANDS = [
     summary: 'Changes the name, room or kind of a light',
     main: 'name',
     required: ['name'],
-    input: { name: NAME, newName: NEW_NAME, room: text('Room it is in, or "none"'), kind: text('What it looks like', { enum: ['bulb', 'lamp', 'strip'] }) },
+    input: { name: NAME, newName: NEW_NAME, room: text('Room it is in, or "none"'), kind: text('What it looks like', { enum: Object.keys(KINDS) }) },
     run(app, { name, newName, room, kind }) {
       const { id } = find(app, 'lights', name);
       if (newName) checkFree(app, 'lights', newName, id);
@@ -136,7 +137,7 @@ export const COMMANDS = [
   },
   {
     name: 'forget-light',
-    summary: 'Removes a light from Lumiwiz. Searching finds it again while it has power',
+    summary: 'Removes a light from Lumiwiz. It stays away until find-lights or add-light brings it back, with its name and room',
     destructive: true,
     main: 'name',
     required: ['name'],
@@ -152,7 +153,7 @@ export const COMMANDS = [
     input: ROOM,
     save: (app, { photo, ...changes }, old) => app.home.saveRoom({ photo: 'room-myroom', ...old, ...changes, ...(photo && { photo: `room-${photo}` }) }),
     remove: (app, id) => app.home.deleteRoom(id),
-    deleteNote: 'Its lights stay, without a room. Scenes and automations stop using the room',
+    deleteNote: 'Its lights stay, without a room. Scenes and automations stop using the room, and an automation left without actions is turned off',
   }),
   ...itemCommands('group', 'groups', {
     input: { rooms: list('Names of the rooms in it') },
@@ -184,7 +185,7 @@ export const COMMANDS = [
       app.home.saveScene({ photo: 'scene-cozy', roomIds: null, ...old, ...changes, look, ...(photo && { photo: `scene-${photo}` }), ...(rooms && { roomIds }) });
     },
     remove: (app, id) => app.home.deleteScene(id),
-    deleteNote: 'Automations stop using it',
+    deleteNote: 'Automations stop using it, and one left without actions is turned off',
   }),
   {
     name: 'run-automation',
@@ -435,7 +436,7 @@ export function describeHome({ home, version }) {
       rooms: roomIds ? roomIds.map(roomName) : ['all'],
       ...describeLook(look),
     })),
-    automations: automations.map(({ id, name, description, icon, enabled, trigger, days, condition, actions, nextRun }) => ({
+    automations: automations.map(({ id, name, description, icon, enabled, trigger, days, condition, actions, nextRun, problem, lastRun }) => ({
       id,
       name,
       description,
@@ -450,7 +451,9 @@ export function describeHome({ home, version }) {
         ...(set.scene ? { scene: scenes.find((scene) => scene.id === set.scene)?.name } : set.on === false ? { off: true } : describeLook(set)),
       })),
       nextRun: nextRun ? new Date(nextRun).toString() : null,
+      ...(problem && { problem }),
+      ...(lastRun && { lastRun: { at: new Date(lastRun.time).toString(), ...(lastRun.problem && { problem: lastRun.problem }) } }),
     })),
-    ...(!settings.location && usesSun && { note: 'Sunrise and sunset automations cannot run until the user enters their location in Lumiwiz under Settings' }),
+    ...(!settings.location && usesSun && { note: 'Sunrise and sunset automations cannot run until the user chooses their city in Lumiwiz under Settings' }),
   };
 }

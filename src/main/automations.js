@@ -1,12 +1,17 @@
 import { sunTimes } from './sun.js';
 
 // A run missed by more than this, for example during sleep, is skipped.
-const LATE_LIMIT_MS = 5 * 60_000;
+export const LATE_LIMIT_MS = 5 * 60_000;
 // Wake up at least this often, so clock and time zone changes are noticed.
 const MAX_WAIT_MS = 30 * 60_000;
 
+/** The days an automation runs. A condition about days narrows the days it repeats on. */
+export const activeDays = ({ days, condition }) => (condition?.days ? days.filter((day) => condition.days.includes(day)) : days);
+
 /** The next time an automation is due after a moment, or null if it never is. */
-export function nextRun({ trigger, days }, after, location) {
+export function nextRun(automation, after, location) {
+  const { trigger } = automation;
+  const days = activeDays(automation);
   for (let offset = 0; offset <= 7; offset += 1) {
     const day = new Date(after.getFullYear(), after.getMonth(), after.getDate() + offset);
     if (!days.includes(day.getDay())) continue;
@@ -29,8 +34,8 @@ export class Scheduler {
   #timer = null;
   #checked;
 
-  constructor({ getAutomations, getLocation, run, now = () => new Date() }) {
-    Object.assign(this, { getAutomations, getLocation, run, now });
+  constructor({ getAutomations, getLocation, run, onMissed = () => {}, now = () => new Date() }) {
+    Object.assign(this, { getAutomations, getLocation, run, onMissed, now });
     this.#checked = now();
   }
 
@@ -40,7 +45,9 @@ export class Scheduler {
     const enabled = this.getAutomations().filter(({ enabled }) => enabled);
     for (const automation of enabled) {
       const due = nextRun(automation, this.#checked, this.getLocation());
-      if (due && due <= now && now - due <= LATE_LIMIT_MS) this.run(automation);
+      if (!due || due > now) continue;
+      if (now - due <= LATE_LIMIT_MS) this.run(automation);
+      else this.onMissed(automation, due);
     }
     this.#checked = now;
 

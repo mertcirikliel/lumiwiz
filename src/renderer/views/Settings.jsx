@@ -1,70 +1,106 @@
 import { useEffect, useState } from 'react';
-import { Button, Field, Toggle } from '../components/basics.jsx';
+import { Button, Toggle } from '../components/basics.jsx';
+import { CityPicker } from '../components/CityPicker.jsx';
+import { PageHeader } from '../components/PageHeader.jsx';
 import { useHome } from '../useHome.js';
 
 export function Settings() {
-  const { settings, call } = useHome();
-  const [name, setName] = useState(settings.name);
-  const [latitude, setLatitude] = useState(settings.location?.latitude ?? '');
-  const [longitude, setLongitude] = useState(settings.location?.longitude ?? '');
-  const [openAtLogin, setOpenAtLogin] = useState(false);
-  const [saved, setSaved] = useState(false);
+  return (
+    <>
+      <PageHeader title="Settings" />
+      <div className="columns">
+        <Agents />
+        <General />
+      </div>
+    </>
+  );
+}
 
+function SettingRow({ title, note, tone, children }) {
+  return (
+    <div className="setting">
+      <div>
+        <strong>{title}</strong>
+        {note && <small className={tone}>{note}</small>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function Agents() {
+  const { agentsAllowed, call } = useHome();
+  const [apps, setApps] = useState([]);
+  // Apps read their settings only when they start.
+  const [toRestart, setToRestart] = useState([]);
+  const [copied, setCopied] = useState(false);
+
+  const load = () => window.lumiwiz.getAgentApps().then(({ value }) => setApps(value ?? []));
+  useEffect(() => {
+    load();
+  }, []);
+
+  const toggleApp = async ({ id, connected }) => {
+    const worked = await call(connected ? 'disconnectAgentApp' : 'connectAgentApp', id);
+    if (worked) setToRestart([...toRestart, id]);
+    load();
+  };
+
+  return (
+    <section className="panel">
+      <h2>AI agents</h2>
+      <p className="hint">Let an AI on this computer control your lights, rooms, scenes and automations. It can’t change these settings.</p>
+      <SettingRow title="Allow AI agents">
+        <Toggle checked={agentsAllowed} label="Allow AI agents" onChange={(on) => call('allowAgents', on)} />
+      </SettingRow>
+      {apps.map((app) => {
+        const [note, tone] = describeApp(app, toRestart.includes(app.id), agentsAllowed);
+        return (
+          <SettingRow key={app.id} title={app.name} note={note} tone={tone}>
+            <Button variant={app.connected ? undefined : 'primary'} disabled={!app.found && !app.connected} onClick={() => toggleApp(app)}>
+              {app.connected ? 'Disconnect' : 'Connect'}
+            </Button>
+          </SettingRow>
+        );
+      })}
+      <SettingRow title="Another agent" note={copied ? 'Copied. Paste it into your agent’s chat.' : 'Paste the instructions into its chat. It must be able to run commands on this computer.'} tone={copied ? 'good' : undefined}>
+        <Button onClick={async () => setCopied(await call('copyAgentInstructions'))}>Copy instructions</Button>
+      </SettingRow>
+    </section>
+  );
+}
+
+function describeApp({ name, found, connected }, needsRestart, allowed) {
+  if (needsRestart) return [`Quit ${name} completely and open it again to finish.`];
+  if (connected) return allowed ? ['Connected', 'good'] : ['Connected, but AI agents are not allowed', 'bad'];
+  return [found ? 'Found on this computer' : 'Not found on this computer'];
+}
+
+function General() {
+  const { settings, call } = useHome();
+  const [openAtLogin, setOpenAtLogin] = useState(false);
   useEffect(() => {
     window.lumiwiz.getOpenAtLogin().then(({ value }) => setOpenAtLogin(Boolean(value)));
   }, []);
 
-  const save = async (event) => {
-    event.preventDefault();
-    const hasLocation = latitude !== '' || longitude !== '';
-    const location = hasLocation ? { latitude: parseFloat(latitude), longitude: parseFloat(longitude) } : null;
-    setSaved(await call('saveSettings', { name, location }));
-  };
-
   return (
-    <>
-      <header className="page-header">
-        <div>
-          <h1>Settings</h1>
-          <p>Stored only on this computer. Lumiwiz is an unofficial app, not made by WiZ.</p>
-        </div>
-      </header>
-      <form className="panel settings" onSubmit={save} onChange={() => setSaved(false)}>
-        <Field label="Your name">
-          <input value={name} maxLength={40} onChange={(event) => setName(event.target.value)} />
-        </Field>
-        <h3>Location</h3>
-        <p className="hint">Used only to work out sunrise and sunset. You can copy both numbers from any maps app.</p>
-        <div className="field-row">
-          <Field label="Latitude">
-            <input value={latitude} placeholder="41.01" inputMode="decimal" onChange={(event) => setLatitude(event.target.value)} />
-          </Field>
-          <Field label="Longitude">
-            <input value={longitude} placeholder="28.98" inputMode="decimal" onChange={(event) => setLongitude(event.target.value)} />
-          </Field>
-        </div>
-        <div className="row">
-          <Button type="submit" variant="primary">
-            Save
-          </Button>
-          {saved && <span className="dot dot-green">Saved</span>}
-        </div>
-      </form>
-      <section className="panel settings">
-        <div className="row">
-          <div>
-            <h3>Open when you log in</h3>
-            <p className="hint">Automations run only while Lumiwiz is open or in the menu bar.</p>
-          </div>
-          <Toggle
-            checked={openAtLogin}
-            label="Open when you log in"
-            onChange={async (on) => {
-              if (await call('setOpenAtLogin', on)) setOpenAtLogin(on);
-            }}
-          />
-        </div>
-      </section>
-    </>
+    <section className="panel">
+      <h2>General</h2>
+      <SettingRow title="Open when you log in" note="Automations run only while Lumiwiz is open or in the menu bar.">
+        <Toggle
+          checked={openAtLogin}
+          label="Open when you log in"
+          onChange={async (on) => {
+            if (await call('setOpenAtLogin', on)) setOpenAtLogin(on);
+          }}
+        />
+      </SettingRow>
+      <div className="setting setting-stacked">
+        <strong>Your city</strong>
+        <CityPicker value={settings.location} onChange={(location) => call('saveSettings', { location })} />
+        <small>Used for sunrise and sunset. It stays on this computer.</small>
+      </div>
+      <p className="hint">Lumiwiz {__APP_VERSION__} is an unofficial app, not made by WiZ.</p>
+    </section>
   );
 }

@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { app, BrowserWindow, screen } from 'electron';
+import { app, BrowserWindow, dialog, screen } from 'electron';
 
 const isMac = process.platform === 'darwin';
 const root = path.join(import.meta.dirname, '..', '..');
@@ -18,6 +18,18 @@ function createWindow(view, options) {
   // The app shows only its own pages.
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', (event) => event.preventDefault());
+  // The page objects to closing only while it has unsaved changes.
+  window.webContents.on('will-prevent-unload', (event) => {
+    const choice = dialog.showMessageBoxSync(window, {
+      type: 'warning',
+      message: 'Close without saving?',
+      detail: 'Your unsaved changes will be lost.',
+      buttons: ['Keep Editing', 'Close Without Saving'],
+      defaultId: 0,
+      cancelId: 0,
+    });
+    if (choice === 1) event.preventDefault();
+  });
   window.once('ready-to-show', () => window.show());
 
   const devUrl = process.env.LUMIWIZ_DEV_URL;
@@ -36,11 +48,11 @@ export function openMainWindow() {
   mainWindow = createWindow('main', {
     width: 1360,
     height: 1002,
-    minWidth: 1200,
-    minHeight: 720,
+    minWidth: 760,
+    minHeight: 560,
     title: 'Lumiwiz',
     titleBarStyle: 'hidden',
-    ...(isMac ? { trafficLightPosition: { x: 20, y: 20 } } : { titleBarOverlay: { color: '#00000000', symbolColor: '#e8eaf0', height: 34 } }),
+    ...(isMac ? { trafficLightPosition: { x: 9, y: 18 } } : { titleBarOverlay: { color: '#00000000', symbolColor: '#e8eaf0', height: 34 } }),
   });
   // Closing destroys the window, which frees its memory. The app stays in the menu bar.
   mainWindow.on('closed', () => {
@@ -49,7 +61,7 @@ export function openMainWindow() {
   });
 }
 
-/** Opens Quick Control beside the menu bar or tray icon, or closes it if it is open. */
+/** Opens the quick controls beside the menu bar or tray icon, or closes it if it is open. */
 export function togglePopup(iconBounds) {
   if (popup) {
     if (!popup.isDestroyed()) popup.close();

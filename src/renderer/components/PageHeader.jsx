@@ -1,33 +1,27 @@
-import { useHome } from '../useHome.js';
 import { Icon } from './Icon.jsx';
 
-export function PageHeader({ title, subtitle, search, onSearch, placeholder, results, onOpenSettings }) {
-  const { settings } = useHome();
+/** The page title, with its buttons as children. */
+export function PageHeader({ title, back, onBack, children }) {
   return (
     <header className="page-header">
-      <div>
-        <h1>{title}</h1>
-        <p>{subtitle}</p>
-      </div>
-      <div className="search">
-        <Icon name="search" size={19} />
-        <input value={search} placeholder={placeholder} aria-label={placeholder} onChange={(event) => onSearch(event.target.value)} />
-        {results && search.trim() && (
-          <div className="menu-items search-results">
-            {results.length === 0 && <p>Nothing found</p>}
-            {results.map(({ key, name, icon, onSelect }) => (
-              <button key={key} type="button" onClick={onSelect}>
-                <Icon name={icon} size={16} />
-                {name}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-      <button type="button" className="avatar" aria-label="Settings" onClick={onOpenSettings}>
-        {settings.name ? settings.name[0].toUpperCase() : <Icon name="person" size={20} />}
-      </button>
+      {onBack && (
+        <button type="button" className="square" aria-label={back} title={back} onClick={onBack}>
+          <Icon name="back" />
+        </button>
+      )}
+      <h1>{title}</h1>
+      {children}
     </header>
+  );
+}
+
+export function SearchField({ value, onChange, label, children }) {
+  return (
+    <div className="search" onKeyDown={(event) => event.key === 'Escape' && onChange('')}>
+      <Icon name="search" size={19} />
+      <input value={value} placeholder={label} aria-label={label} onChange={(event) => onChange(event.target.value)} />
+      {children}
+    </div>
   );
 }
 
