@@ -283,14 +283,16 @@ td .with-icon { gap: 6px; }
 .split-automations .toolbar .button { padding: 0 11px; gap: 5px; font-size: 12.5px; }
 .split-automations .toolbar .select { font-size: 12px; }
 .split-automations .toolbar select { padding: 0 28px 0 12px; }
-.automation-cards { display: grid; gap: 11px; margin-top: 3px; }
+.automation-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 11px; margin-top: 3px; }
 .automation-card { display: flex; align-items: center; height: 101px; padding: 0 20px 0 15px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface); }
 .automation-card[aria-current='true'] { border-color: var(--accent); background: linear-gradient(90deg, #4d3b2a, #3a2e25); }
 .automation-card > button:first-child { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; height: 100%; }
 .automation-card .tile { width: 54px; height: 54px; }
+.automation-card > button > span:last-child { min-width: 0; }
 .automation-card strong { display: block; font-size: 14.5px; line-height: 22px; }
 .automation-card small { display: block; font-size: 13px; line-height: 21px; color: #c1c3cb; }
 .automation-card .tags { margin-top: 5px; }
+.automation-card .trouble { overflow: hidden; margin-top: 5px; color: var(--red); text-overflow: ellipsis; white-space: nowrap; }
 .automation-card .tags > span { padding: 0 11px; border-radius: 12px; font-size: 12px; line-height: 23px; }
 .automation-panel { min-height: 732px; overflow: hidden; }
 .automation-panel > header { display: grid; grid-template-columns: 52px 1fr auto; gap: 11px 13px; padding: 13px 21px 8px 14px; border-bottom: 1px solid var(--line); background: rgb(255 255 255 / 3%); }

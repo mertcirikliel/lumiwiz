@@ -4,6 +4,7 @@ import { Button, Filters, Menu, Select, StatCard, Toggle } from '../components/b
 import { Slider, Swatches, WhiteSlider } from '../components/Controls.jsx';
 import { GlowBulb, Icon, SignalBars } from '../components/Icon.jsx';
 import { PageHeader, matches } from '../components/PageHeader.jsx';
+import { useRemovals } from '../dialogs.jsx';
 import { lookColor, lookName, signal } from '../looks.js';
 import { describeTrigger, formatDate, formatTime } from '../times.js';
 import { useHome } from '../useHome.js';
@@ -19,6 +20,7 @@ const COLUMNS = [
 
 export function Devices({ go, selectedId }) {
   const { lights, rooms, automations, call } = useHome();
+  const { removeLight } = useRemovals();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
   const [sort, setSort] = useState({ id: 'name', descending: false });
@@ -140,7 +142,7 @@ export function Devices({ go, selectedId }) {
                       <i className="color-dot color-dot-large" style={{ '--color': isOn ? lookColor(state) : '#5b6072' }} title={lookName(state)} />
                     </td>
                     <td>
-                      <Menu label={`Options for ${name}`} trigger={<Icon name="more" size={18} />} items={deviceActions(light, call)} />
+                      <Menu label={`Options for ${name}`} trigger={<Icon name="more" size={18} />} items={deviceActions(light, call, removeLight)} />
                     </td>
                   </tr>
                 );
@@ -156,11 +158,14 @@ export function Devices({ go, selectedId }) {
   );
 }
 
-const deviceActions = ({ id, online, state }, call) => [
-  { name: state.on ? 'Turn off' : 'Turn on', icon: 'power', disabled: !online, onSelect: () => call('setLights', [id], { on: !state.on }) },
-  { name: 'Identify', icon: 'sun', disabled: !online, onSelect: () => call('identify', id) },
-  { name: 'Remove device', icon: 'trash', danger: true, onSelect: () => call('forgetLight', id) },
-];
+const deviceActions = (light, call, removeLight) => {
+  const { id, online, state } = light;
+  return [
+    { name: state.on ? 'Turn off' : 'Turn on', icon: 'power', disabled: !online, onSelect: () => call('setLights', [id], { on: !state.on }) },
+    { name: 'Identify', icon: 'sun', disabled: !online, onSelect: () => call('identify', id) },
+    { name: 'Remove device', icon: 'trash', danger: true, onSelect: () => removeLight(light) },
+  ];
+};
 
 function describeActivity({ type, value }) {
   if (type === 'off') return 'Turned off';
@@ -173,6 +178,7 @@ function describeActivity({ type, value }) {
 
 function DevicePanel({ light, go }) {
   const { rooms, automations, call } = useHome();
+  const { removeLight } = useRemovals();
   const [tab, setTab] = useState('Details');
   const [name, setName] = useState(light.name);
   const { id, online, state, features } = light;
@@ -190,7 +196,7 @@ function DevicePanel({ light, go }) {
           <p>WiZ {features.color ? 'White and Color' : features.temp ? 'Tunable White' : 'Dimmable'}</p>
           <span className={online ? 'dot dot-green' : 'dot dot-red'}>{online ? 'Online' : 'Offline'}</span>
         </div>
-        <Menu label="Device options" trigger={<Icon name="more" size={20} />} items={deviceActions(light, call)} />
+        <Menu label="Device options" trigger={<Icon name="more" size={20} />} items={deviceActions(light, call, removeLight)} />
       </div>
       <div className="device-facts">
         <button type="button" aria-pressed={isOn} disabled={!online} onClick={() => call('setLights', [id], { on: !state.on })}>
@@ -278,7 +284,7 @@ function DevicePanel({ light, go }) {
       )}
 
       <div className="panel-footer">
-        <Button icon="trash" variant="danger" onClick={() => call('forgetLight', id)}>
+        <Button icon="trash" variant="danger" onClick={() => removeLight(light)}>
           Remove device
         </Button>
         <Button icon="sun" disabled={!online} onClick={() => call('identify', id)}>

@@ -3,6 +3,7 @@ import { Button, Field, Filters, Modal, Select, StatCard, Toggle } from '../comp
 import { Icon } from '../components/Icon.jsx';
 import { PageHeader, matches } from '../components/PageHeader.jsx';
 import { CheckList, RoomCard, RoomEditor, SceneMenu, lightsInRoom } from '../components/rooms.jsx';
+import { useRemovals } from '../dialogs.jsx';
 import { plural, summarize } from '../looks.js';
 import { useHome } from '../useHome.js';
 
@@ -31,10 +32,11 @@ function GroupCard({ group, icon, roomIds, onEdit }) {
 
 function GroupEditor({ group, onClose }) {
   const { rooms, call } = useHome();
+  const { removeGroup } = useRemovals();
   const [name, setName] = useState(group?.name ?? '');
   const [roomIds, setRoomIds] = useState(group?.roomIds ?? []);
   return (
-    <Modal title={group ? 'Edit group' : 'New room group'} onClose={onClose} onSubmit={() => call('saveGroup', { id: group?.id, name, roomIds })} onDelete={group && (() => call('deleteGroup', group.id))}>
+    <Modal title={group ? 'Edit group' : 'New room group'} onClose={onClose} onSubmit={() => call('saveGroup', { id: group?.id, name, roomIds })} onDelete={group && (() => removeGroup(group))}>
       <Field label="Name">
         <input value={name} maxLength={40} required autoFocus onChange={(event) => setName(event.target.value)} />
       </Field>

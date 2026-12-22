@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { app, BrowserWindow, screen } from 'electron';
+import { app, BrowserWindow, dialog, screen } from 'electron';
 
 const isMac = process.platform === 'darwin';
 const root = path.join(import.meta.dirname, '..', '..');
@@ -18,6 +18,18 @@ function createWindow(view, options) {
   // The app shows only its own pages.
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', (event) => event.preventDefault());
+  // The page objects to closing only while it has unsaved changes.
+  window.webContents.on('will-prevent-unload', (event) => {
+    const choice = dialog.showMessageBoxSync(window, {
+      type: 'warning',
+      message: 'Close without saving?',
+      detail: 'Your unsaved changes will be lost.',
+      buttons: ['Keep Editing', 'Close Without Saving'],
+      defaultId: 0,
+      cancelId: 0,
+    });
+    if (choice === 1) event.preventDefault();
+  });
   window.once('ready-to-show', () => window.show());
 
   const devUrl = process.env.LUMIWIZ_DEV_URL;

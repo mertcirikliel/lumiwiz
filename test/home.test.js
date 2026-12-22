@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { test } from 'node:test';
+import { afterEach, test } from 'node:test';
 import { Scheduler, nextRun } from '../src/main/automations.js';
 import { DEFAULTS } from '../src/main/defaults.js';
 import { Home } from '../src/main/home.js';
@@ -18,13 +18,23 @@ class FakeLights extends EventEmitter {
   list() { return this.items; }
   update(id, changes) { Object.assign(this.items.find((l) => l.id === id), changes); }
   async refresh() {}
-  async set(id, change) { this.sent.push([id, change]); }
+  async set(id, change) {
+    if (this.failure?.[id]) throw this.failure[id];
+    this.sent.push([id, change]);
+  }
 }
 
-function setUp(lights = [{ id: 'a' }, { id: 'b', features: WHITE }]) {
+const homes = [];
+afterEach(() => {
+  // The scheduler's timer would keep the tests running.
+  for (const home of homes.splice(0)) home.scheduler.stop();
+});
+
+function setUp(lights = [{ id: 'a' }, { id: 'b', features: WHITE }], options) {
   const store = { data: structuredClone(DEFAULTS), save() {} };
   const fake = new FakeLights(lights);
-  const home = new Home(fake, store);
+  const home = new Home(fake, store, options);
+  homes.push(home);
   return { home, store, lights: fake };
 }
 
@@ -75,7 +85,7 @@ test('rejects invalid scenes and automations', () => {
 
 test('conditions decide whether a scheduled run happens', async () => {
   const { home, lights } = setUp();
-  const base = { ...home.snapshot().automations[0], actions: [{ roomId: null, set: { on: false } }] };
+  const base = { ...home.snapshot().automations[0], enabled: true, actions: [{ roomId: null, set: { on: false } }] };
   const runWith = async (condition) => {
     lights.sent = [];
     home.saveAutomation({ ...base, condition });
@@ -83,13 +93,94 @@ test('conditions decide whether a scheduled run happens', async () => {
     await new Promise((resolve) => setImmediate(resolve));
     return lights.sent.length;
   };
-  const today = new Date().getDay();
   assert.equal(await runWith(null), 2);
-  assert.equal(await runWith({ days: [today] }), 2);
-  assert.equal(await runWith({ days: [(today + 1) % 7] }), 0);
   assert.equal(await runWith({ lights: 'on' }), 0);
   assert.equal(await runWith({ lights: 'off' }), 2);
   assert.throws(() => home.saveAutomation({ ...base, condition: 'sometimes' }), /condition/);
+});
+
+/** Two rooms with a light each, and an automation that changes both. */
+function setUpTwoRooms(options) {
+  const parts = setUp([{ id: 'a', name: 'Desk' }, { id: 'b', name: 'Lamp' }], options);
+  const { home } = parts;
+  home.saveRoom({ name: 'Office', photo: 'room-workspace' });
+  const [first, second] = home.snapshot().rooms;
+  home.updateLight('b', { roomId: second.id });
+  const id = home.saveAutomation({
+    ...home.snapshot().automations[0],
+    enabled: true,
+    condition: null,
+    actions: [{ roomId: first.id, set: { on: false } }, { roomId: second.id, set: { on: false } }],
+  });
+  const automation = () => home.snapshot().automations.find((item) => item.id === id);
+  return { ...parts, automation };
+}
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const noReply = () => Object.assign(new Error('No reply'), { code: 'TIMEOUT' });
+
+test('a light that does not answer does not stop later actions, and is tried again', async () => {
+  const { home, lights, automation } = setUpTwoRooms({ retryDelays: [20, 20, 20] });
+  lights.failure = { a: noReply() };
+  home.scheduler.run(automation());
+  await pause(5);
+  assert.deepEqual(lights.sent.map(([id]) => id), ['b']);
+  assert.equal(automation().lastRun.problem, 'Desk did not respond');
+  lights.failure = null;
+  await pause(60);
+  assert.deepEqual(lights.sent.map(([id]) => id), ['b', 'a']);
+  assert.equal(automation().lastRun.problem, null);
+});
+
+test('a retry never undoes a newer change, and a refused change is not retried', async () => {
+  const { home, lights, automation } = setUpTwoRooms({ retryDelays: [20, 20] });
+  lights.failure = { a: noReply() };
+  home.scheduler.run(automation());
+  await pause(5);
+  lights.failure = null;
+  await home.setLights(['a'], { on: true });
+  await pause(60);
+  assert.deepEqual(lights.sent.filter(([id]) => id === 'a'), [['a', { on: true }]]);
+
+  lights.sent = [];
+  lights.failure = { a: Object.assign(new Error('Invalid params'), { code: -32602 }) };
+  home.scheduler.run(automation());
+  await pause(5);
+  lights.failure = null;
+  await pause(60);
+  assert.deepEqual(lights.sent.map(([id]) => id), ['b']);
+  assert.equal(automation().lastRun.problem, 'Desk refused the change');
+});
+
+test('running an automation by hand reports a failure after trying every action', async () => {
+  const { home, lights, automation } = setUpTwoRooms();
+  lights.failure = { a: noReply() };
+  await assert.rejects(home.runAutomation(automation().id), { code: 'TIMEOUT' });
+  assert.deepEqual(lights.sent.map(([id]) => id), ['b']);
+});
+
+test('an automation that can never run is refused or explained', () => {
+  const { home, store } = setUp();
+  const base = { ...home.snapshot().automations[0], enabled: true, condition: null };
+  assert.throws(() => home.saveAutomation({ ...base, days: [] }), /day/);
+  assert.throws(() => home.saveAutomation({ ...base, days: [1], condition: { days: [0, 6] } }), /day/);
+  assert.throws(() => home.saveAutomation({ ...base, actions: [] }), /action/);
+  home.saveAutomation({ ...base, enabled: false, days: [] });
+  assert.equal(home.snapshot().automations[0].problem, 'No days are chosen');
+  // Earlier versions could save these turned on.
+  store.data.automations[0] = { ...base, actions: [] };
+  assert.equal(home.snapshot().automations[0].problem, 'It has no actions');
+  assert.equal(home.snapshot().automations.find(({ id }) => id === 'sunset-lights').problem, 'Add your location in Settings');
+});
+
+test('deleting a scene turns off an automation that is left without actions', () => {
+  const { home } = setUp();
+  const base = { ...home.snapshot().automations[0], id: undefined, enabled: true };
+  const only = home.saveAutomation({ ...base, actions: [{ roomId: null, set: { scene: 'focus' } }] });
+  const both = home.saveAutomation({ ...base, actions: [{ roomId: null, set: { scene: 'focus' } }, { roomId: null, set: { on: false } }] });
+  home.deleteScene('focus');
+  const enabled = (id) => home.snapshot().automations.find((item) => item.id === id).enabled;
+  assert.equal(enabled(only), false);
+  assert.equal(enabled(both), true);
 });
 
 test('finds the next run on the chosen days', () => {
@@ -98,14 +189,17 @@ test('finds the next run on the chosen days', () => {
   assert.deepEqual(nextRun(automation, friday), new Date(2026, 11, 21, 7, 0));
   assert.deepEqual(nextRun(automation, new Date(2026, 11, 18, 6, 59)), friday);
   assert.equal(nextRun({ ...automation, days: [] }, friday), null);
+  assert.deepEqual(nextRun({ ...automation, condition: { days: [0, 3] } }, friday), new Date(2026, 11, 23, 7, 0));
+  assert.equal(nextRun({ ...automation, condition: { days: [0, 6] } }, friday), null);
   assert.equal(nextRun({ trigger: { type: 'sunset' }, days: [1] }, friday, null), null);
 });
 
 test('the scheduler runs due automations once and skips long-missed ones', () => {
   let now = new Date(2026, 11, 21, 6, 59);
   const ran = [];
+  const missed = [];
   const automation = { enabled: true, trigger: { type: 'time', time: '07:00' }, days: [1, 2] };
-  const scheduler = new Scheduler({ getAutomations: () => [automation], getLocation: () => null, run: () => ran.push(now), now: () => now });
+  const scheduler = new Scheduler({ getAutomations: () => [automation], getLocation: () => null, run: () => ran.push(now), onMissed: (_, due) => missed.push(due), now: () => now });
   now = new Date(2026, 11, 21, 7, 0, 1);
   scheduler.tick();
   scheduler.tick();
@@ -113,6 +207,7 @@ test('the scheduler runs due automations once and skips long-missed ones', () =>
   now = new Date(2026, 11, 22, 11, 0); // woke up four hours late
   scheduler.tick();
   assert.equal(ran.length, 1);
+  assert.deepEqual(missed, [new Date(2026, 11, 22, 7, 0)]);
   scheduler.stop();
 });
 

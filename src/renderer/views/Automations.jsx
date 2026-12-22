@@ -3,9 +3,11 @@ import { AUTOMATION_ICONS, AutomationIcon } from '../components/AutomationIcon.j
 import { Button, Select, StatCard, Toggle } from '../components/basics.jsx';
 import { Icon } from '../components/Icon.jsx';
 import { PageHeader, matches } from '../components/PageHeader.jsx';
-import { lookName } from '../looks.js';
+import { useDialogs, useRemovals, useUnsaved } from '../dialogs.jsx';
+import { lookName, plural } from '../looks.js';
 import { photo } from '../photos.js';
 import { DAY_NAMES, REPEATS, WEEK, describeTrigger, formatDate, formatTime, repeatName } from '../times.js';
+import { useDraft } from '../useDraft.js';
 import { useHome } from '../useHome.js';
 
 const BLANK = {
@@ -20,20 +22,25 @@ const BLANK = {
 };
 const DAY_MS = 86_400_000;
 
+/** What needs the user's attention: a setup that can never work, or a last run that failed. */
+const findTrouble = ({ enabled, problem, lastRun }) => (enabled ? (problem ?? lastRun?.problem) : null);
+
 const targetNames = ({ actions }, rooms) => [...new Set(actions.map(({ roomId }) => (roomId ? rooms.find(({ id }) => id === roomId)?.name : 'All Rooms')))];
 
 export function Automations({ go, selectedId }) {
-  const { automations, rooms, settings, lights, call } = useHome();
+  const { automations, rooms, lights, call } = useHome();
+  const { leave } = useDialogs();
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState('added');
   const [currentId, setCurrentId] = useState(selectedId ?? automations[0]?.id ?? 'new');
 
   const enabled = automations.filter((automation) => automation.enabled);
   const upcoming = enabled.filter(({ nextRun }) => nextRun && nextRun - Date.now() < DAY_MS).sort((a, b) => a.nextRun - b.nextRun);
-  const needsLocation = enabled.some(({ trigger }) => trigger.type !== 'time') && !settings.location;
+  const troubled = automations.filter(findTrouble);
   const offline = lights.some(({ online }) => !online);
   const shown = automations.filter(({ name }) => matches(search, name));
   if (sort === 'name') shown.sort((a, b) => a.name.localeCompare(b.name));
+  const open = (id) => id !== (current.id ?? 'new') && leave(() => setCurrentId(id));
   const current = currentId === 'new' ? BLANK : (automations.find(({ id }) => id === currentId) ?? automations[0] ?? BLANK);
 
   return (
@@ -42,10 +49,12 @@ export function Automations({ go, selectedId }) {
       <div className="stats stats-3">
         <StatCard icon="gear" tone="warm" value={enabled.length} label="Active automations" note={`${automations.length - enabled.length} disabled`} />
         <StatCard icon="calendar" tone="warm" value={upcoming.length} label="Upcoming triggers" note={upcoming.length ? `Next: ${upcoming[0].name} · ${formatTime(upcoming[0].nextRun)}` : 'None in the next 24 hours'} />
-        {needsLocation ? (
-          <StatCard icon="activity" tone="red" value="Location needed" label="For sunrise and sunset" note="Add it in Settings" dot="red" />
+        {troubled.length > 0 ? (
+          <StatCard icon="activity" tone="red" value={`${plural(troubled.length, 'automation')} to check`} label={troubled[0].name} note={findTrouble(troubled[0])} dot="red" />
         ) : offline ? (
           <StatCard icon="activity" tone="red" value="A light is offline" label="Automations may miss it" note="Check Devices" dot="red" />
+        ) : enabled.length === 0 ? (
+          <StatCard icon="activity" value="Nothing scheduled" label="Automations are turned off" note="Turn one on to start" />
         ) : (
           <StatCard icon="activity" tone="green" value="All systems good" label="Automations running smoothly" note="Online" dot="green" />
         )}
@@ -55,26 +64,33 @@ export function Automations({ go, selectedId }) {
           <div className="toolbar">
             <h2>Automations</h2>
             <Select label="Sort automations" value={sort} onChange={setSort} options={[{ value: 'added', name: 'Sort by: Added' }, { value: 'name', name: 'Sort by: Name' }]} />
-            <Button icon="plus" variant="glow" onClick={() => setCurrentId('new')}>
+            <Button icon="plus" variant="glow" onClick={() => open('new')}>
               Add Automation
             </Button>
           </div>
           <div className="automation-cards">
             {shown.map((automation) => {
               const names = targetNames(automation, rooms);
+              const trouble = findTrouble(automation);
               return (
                 <article key={automation.id} className="automation-card" aria-current={automation === current}>
-                  <button type="button" onClick={() => setCurrentId(automation.id)}>
+                  <button type="button" onClick={() => open(automation.id)}>
                     <AutomationIcon name={automation.icon} size={32} />
                     <span>
                       <strong>{automation.name}</strong>
                       <small>{describeTrigger(automation)}</small>
-                      <span className="tags">
-                        {names.slice(0, 3).map((name) => (
-                          <span key={name}>{name}</span>
-                        ))}
-                        {names.length === 0 && <span>No actions</span>}
-                      </span>
+                      {trouble ? (
+                        <small className="dot dot-red trouble" title={trouble}>
+                          {trouble}
+                        </small>
+                      ) : (
+                        <span className="tags">
+                          {names.slice(0, 3).map((name) => (
+                            <span key={name}>{name}</span>
+                          ))}
+                          {names.length === 0 && <span>No actions</span>}
+                        </span>
+                      )}
                     </span>
                   </button>
                   <Toggle checked={automation.enabled} label={automation.name} onChange={(on) => call('saveAutomation', { ...automation, enabled: on })} />
@@ -83,7 +99,10 @@ export function Automations({ go, selectedId }) {
             })}
           </div>
         </div>
-        <AutomationPanel key={current.id ?? 'new'} automation={current} go={go} onCreated={() => setCurrentId(null)} />
+        <AutomationPanel key={current.id ?? 'new'} automation={current} go={go} onCreated={(id) => {
+            setCurrentId(id);
+            setSearch('');
+          }} />
       </div>
     </>
   );
@@ -136,16 +155,26 @@ function Step({ number, title, note, children }) {
 
 function AutomationPanel({ automation, go, onCreated }) {
   const { rooms, scenes, settings, call } = useHome();
-  const { nextRun, enabled, ...saved } = automation;
-  const [draft, setDraft] = useState(saved);
+  const { removeAutomation } = useRemovals();
+  const { nextRun, problem, lastRun, enabled, ...saved } = automation;
+  const { draft, edited, update, reset } = useDraft(saved);
+  const [saving, setSaving] = useState(false);
   const isNew = !automation.id;
-  const dirty = isNew || JSON.stringify(draft) !== JSON.stringify(saved);
-  const update = (changes) => setDraft({ ...draft, ...changes });
+  const dirty = isNew || edited;
   const { trigger, days, condition, actions } = draft;
   const setAction = (index, changes) => update({ actions: actions.map((action, i) => (i === index ? { ...action, ...changes } : action)) });
-  const save = async () => {
-    if ((await call('saveAutomation', { ...draft, enabled })) && isNew) onCreated();
+  const save = async (changes) => {
+    setSaving(true);
+    const id = await call('saveAutomation', { ...draft, enabled, ...changes });
+    setSaving(false);
+    if (id) reset();
+    return id;
   };
+  const saveCopy = async (changes) => {
+    const id = await save({ ...changes, id: undefined });
+    if (id) onCreated(id);
+  };
+  useUnsaved(edited, draft.name, save, reset);
 
   const lookValue = (set) => (set.scene ? `scene:${set.scene}` : set.on === false ? 'off' : `temp:${set.temp}`);
   const lookOptions = (set) => {
@@ -175,10 +204,10 @@ function AutomationPanel({ automation, go, onCreated }) {
             <Button icon="play" disabled={dirty} onClick={() => call('runAutomation', automation.id)}>
               Preview
             </Button>
-            <Button icon="copy" onClick={() => call('saveAutomation', { ...draft, id: undefined, enabled: false, name: `${draft.name} copy`.slice(0, 40) })}>
+            <Button icon="copy" disabled={saving} onClick={() => saveCopy({ enabled: false, name: `${draft.name} copy`.slice(0, 40) })}>
               Duplicate
             </Button>
-            <Button icon="trash" variant="danger" onClick={() => call('deleteAutomation', automation.id)}>
+            <Button icon="trash" variant="danger" onClick={() => removeAutomation(automation)}>
               Delete
             </Button>
           </div>
@@ -266,10 +295,11 @@ function AutomationPanel({ automation, go, onCreated }) {
           <p>
             {describeTrigger(draft)}: {actions.map((action) => describeAction(action, rooms, scenes)).join(', and ') || 'nothing happens yet'}.
             {!dirty && enabled && nextRun && ` Next: ${formatDate(nextRun)}, ${formatTime(nextRun)}.`}
+            {!dirty && lastRun && ` Last run: ${formatDate(lastRun.time)}, ${formatTime(lastRun.time)}${lastRun.problem ? `. ${lastRun.problem}` : ''}.`}
           </p>
         </div>
         {dirty ? (
-          <Button variant="glow" onClick={save}>
+          <Button variant="glow" disabled={saving} onClick={() => (isNew ? saveCopy() : save())}>
             {isNew ? 'Create' : 'Save'}
           </Button>
         ) : (

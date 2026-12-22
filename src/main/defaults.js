@@ -27,11 +27,15 @@ const WEEKDAYS = [1, 2, 3, 4, 5];
 /** What a new installation starts with. The sample automations are off until the user turns them on. */
 export const DEFAULTS = {
   lights: [],
+  // Lights the user removed. Automatic scans leave them out, and a search the user starts restores them.
+  removedLights: [],
   rooms: [],
   groups: [],
   firstRoomAdded: false,
   settings: { name: '', location: null },
   agentsAllowed: false,
+  // The last run of each automation by id, as { time, problem }.
+  lastRuns: {},
   scenes: [
     scene('cozy', 'Cozy Night', 'Warm & relaxing', { temp: 2700, dimming: 70 }, true),
     scene('focus', 'Focus', 'Bright & clear', { temp: 5000, dimming: 100 }),

@@ -19,11 +19,11 @@ export function useHomeState() {
     return stopListening;
   }, []);
 
-  /** Calls the main process. Resolves to true when it worked. */
+  /** Calls the main process. Resolves to what it returned, or true if that was nothing, and to false if it failed. */
   const call = useCallback(async (method, ...args) => {
     const result = await api[method](...args);
     setError(result.error ? explain(result.error) : null);
-    return !result.error;
+    return result.error ? false : (result.value ?? true);
   }, []);
 
   const discover = useCallback(async () => {

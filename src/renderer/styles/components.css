@@ -36,7 +36,7 @@
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 11.5px; }
 .stats-3 { grid-template-columns: repeat(3, 1fr); }
 .stats-5 { grid-template-columns: 215fr 207fr 191fr 217fr 224fr; gap: 9px; }
-.stat { position: relative; display: flex; align-items: center; gap: 18px; height: 93px; padding: 0 13px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface); }
+.stat { position: relative; min-width: 0; display: flex; align-items: center; gap: 18px; height: 93px; padding: 0 13px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface); }
 .stat div { min-width: 0; }
 .stat strong, .stat div > span, .stat small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stat strong { font-size: 20px; line-height: 24px; }
@@ -115,7 +115,9 @@ option, optgroup { background: #1b202b; }
 .modal::backdrop { background: rgb(5 8 14 / 65%); }
 .modal form { display: grid; gap: 16px; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
-.modal-actions .button-danger { margin-right: auto; }
+.modal form .modal-actions .button-danger { margin-right: auto; }
+.question h2 { font-size: 18px; }
+.question p { margin: 10px 0 20px; color: #c1c3cb; line-height: 20px; }
 .field { display: grid; gap: 6px; font-size: 13px; }
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .input-icon { position: relative; display: block; }

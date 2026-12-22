@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { isSceneActive, plural, summarize } from '../looks.js';
 import { photo } from '../photos.js';
+import { useRemovals } from '../dialogs.jsx';
 import { useHome } from '../useHome.js';
 import { Field, Heart, Menu, Modal, Toggle } from './basics.jsx';
 import { Slider } from './Controls.jsx';
@@ -86,6 +87,7 @@ export function RoomCard({ room, onOpen, onEdit }) {
 
 export function RoomEditor({ room, onClose, onDeleted }) {
   const { lights, call } = useHome();
+  const { removeRoom } = useRemovals();
   const [draft, setDraft] = useState(room ?? { name: '', description: '', photo: 'room-living', favorite: false });
   const update = (changes) => setDraft({ ...draft, ...changes });
   const [members, setMembers] = useState(() => (room ? lightsInRoom(lights, room).map(({ id }) => id) : []));
@@ -106,7 +108,7 @@ export function RoomEditor({ room, onClose, onDeleted }) {
       onDelete={
         room &&
         (async () => {
-          const deleted = await call('deleteRoom', room.id);
+          const deleted = await removeRoom(room);
           if (deleted) onDeleted?.();
           return deleted;
         })

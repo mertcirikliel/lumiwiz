@@ -34,6 +34,18 @@ test('discovers a light with its details and state', async (t) => {
   assert.equal(JSON.parse(fs.readFileSync(file)).lights[0].ip, '127.0.0.1');
 });
 
+test('a removed light stays away until the user searches, and keeps its name and room', async (t) => {
+  const { lights } = await setUp(t);
+  const [{ id }] = await lights.discover();
+  lights.update(id, { name: 'Desk', roomId: 'office', kind: 'lamp' });
+  lights.forget(id);
+  await lights.refresh();
+  assert.deepEqual(lights.list(), []);
+  const [light] = await lights.discover();
+  assert.deepEqual([light.name, light.roomId, light.kind, light.online], ['Desk', 'office', 'lamp', true]);
+  assert.deepEqual(lights.store.data.removedLights, []);
+});
+
 test('resends a command when a packet is lost', async (t) => {
   const { bulb, client } = await setUp(t, { dropFirst: 2 });
   await client.request('127.0.0.1', 'setPilot', { state: false });

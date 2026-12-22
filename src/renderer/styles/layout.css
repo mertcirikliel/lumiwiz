@@ -43,6 +43,7 @@ footer em { margin-left: 26px; width: 88px; white-space: normal; font: italic 13
 .toolbar { display: flex; align-items: center; gap: 12px; }
 .toolbar > .filters { margin-right: auto; }
 .split { display: grid; align-items: start; }
+.split > * { min-width: 0; }
 .row { display: flex; align-items: center; gap: 8px; }
 .row > :first-child { margin-right: auto; }
 .stack { display: grid; gap: 14px; }

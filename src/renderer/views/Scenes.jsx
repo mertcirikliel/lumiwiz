@@ -6,8 +6,10 @@ import { PageHeader, matches } from '../components/PageHeader.jsx';
 import { PhotoPicker } from '../components/PhotoPicker.jsx';
 import { CheckList, lightsInRoom } from '../components/rooms.jsx';
 import { WIZ_SCENES } from '../../shared/wizScenes.js';
+import { useDialogs, useRemovals, useUnsaved } from '../dialogs.jsx';
 import { SWATCHES, isSceneActive, lookName, plural, sceneLights } from '../looks.js';
 import { photo } from '../photos.js';
+import { useDraft } from '../useDraft.js';
 import { useHome } from '../useHome.js';
 import { LayoutSwitch } from './Rooms.jsx';
 
@@ -43,6 +45,9 @@ export function Scenes({ go, selectedId }) {
   const [layout, setLayout] = useState('grid');
   const [currentId, setCurrentId] = useState(selectedId ?? scenes[0]?.id ?? 'new');
   const fileInput = useRef(null);
+  const { leave } = useDialogs();
+  const { removeScene } = useRemovals();
+  const open = (id) => id !== (current.id ?? 'new') && leave(() => setCurrentId(id));
 
   const inRoutine = ({ id }) => automations.some(({ actions }) => actions.some(({ set }) => set.scene === id));
   const lists = {
@@ -56,6 +61,12 @@ export function Scenes({ go, selectedId }) {
   const wizShown = WIZ_SCENES.filter(({ name }) => matches(search, name));
   const current = currentId === 'new' ? BLANK : (scenes.find(({ id }) => id === currentId) ?? scenes[0] ?? BLANK);
   const allIds = lights.filter(({ online }) => online).map(({ id }) => id);
+
+  const showCreated = (id) => {
+    setCurrentId(id);
+    setSearch('');
+    if (filter !== 'mine') setFilter('all');
+  };
 
   const importFile = async (event) => {
     const [file] = event.target.files;
@@ -108,7 +119,7 @@ export function Scenes({ go, selectedId }) {
             <div className={`scene-cards scene-cards-${layout}`}>
               {shown.map((scene) => (
                 <article key={scene.id} className="scene-card" aria-current={scene === current} data-active={isSceneActive(scene, sceneLights(scene, lights))}>
-                  <button type="button" className="scene-photo" aria-label={`Show ${scene.name}`} onClick={() => setCurrentId(scene.id)}>
+                  <button type="button" className="scene-photo" aria-label={`Show ${scene.name}`} onClick={() => open(scene.id)}>
                     <img src={photo(scene.photo)} alt="" />
                   </button>
                   <Heart active={scene.favorite} label={scene.name} onChange={(favorite) => call('saveScene', { ...scene, favorite })} />
@@ -120,15 +131,15 @@ export function Scenes({ go, selectedId }) {
                       <button type="button" className="apply" disabled={allIds.length === 0} onClick={() => call('applyScene', scene.id)}>
                         <i><Icon name="play" size={12} filled /></i> Apply
                       </button>
-                      <button type="button" className="square" aria-label={`Edit ${scene.name}`} onClick={() => setCurrentId(scene.id)}>
+                      <button type="button" className="square" aria-label={`Edit ${scene.name}`} onClick={() => open(scene.id)}>
                         <Icon name="pencil" size={17} />
                       </button>
-                      <Menu className="square" label={`Options for ${scene.name}`} trigger={<Icon name="more" size={18} />} items={sceneActions(scene, call)} />
+                      <Menu className="square" label={`Options for ${scene.name}`} trigger={<Icon name="more" size={18} />} items={sceneActions(scene, call, removeScene)} />
                     </div>
                   </div>
                 </article>
               ))}
-              <button type="button" className="new-scene" onClick={() => setCurrentId('new')}>
+              <button type="button" className="new-scene" onClick={() => open('new')}>
                 <i><Icon name="plus" size={26} /></i>
                 <strong>Create a New Scene</strong>
                 Design your perfect lighting moment.
@@ -138,7 +149,7 @@ export function Scenes({ go, selectedId }) {
         </div>
         <div>
           <div className="toolbar toolbar-end">
-            <Button icon="plus" variant="glow" onClick={() => setCurrentId('new')}>
+            <Button icon="plus" variant="glow" onClick={() => open('new')}>
               Create Scene
             </Button>
             <Button icon="upload" onClick={() => fileInput.current.click()}>
@@ -149,34 +160,46 @@ export function Scenes({ go, selectedId }) {
             </Button>
             <input ref={fileInput} type="file" accept="application/json,.json" hidden onChange={importFile} />
           </div>
-          <ScenePanel key={current.id ?? 'new'} scene={current} onSaved={() => currentId === 'new' && setFilter('mine')} />
+          <ScenePanel key={current.id ?? 'new'} scene={current} onCreated={showCreated} />
         </div>
       </div>
     </>
   );
 }
 
-const sceneActions = (scene, call) => [
+const sceneActions = (scene, call, removeScene) => [
   { name: 'Duplicate', icon: 'copy', onSelect: () => call('saveScene', { ...scene, id: undefined, name: `${scene.name} copy`.slice(0, 40) }) },
   { name: 'Export', icon: 'upload', onSelect: () => exportScene(scene) },
-  { name: 'Delete', icon: 'trash', danger: true, onSelect: () => call('deleteScene', scene.id) },
+  { name: 'Delete', icon: 'trash', danger: true, onSelect: () => removeScene(scene) },
 ];
 
-function ScenePanel({ scene, onSaved }) {
+function ScenePanel({ scene, onCreated }) {
   const { lights, rooms, call } = useHome();
-  const [draft, setDraft] = useState(scene);
+  const { removeScene } = useRemovals();
+  // Favorites change from the cards too, so they are not part of the draft.
+  const { favorite, ...saved } = scene;
+  const { draft, edited, update, reset } = useDraft(saved);
+  const [saving, setSaving] = useState(false);
   const [managing, setManaging] = useState(false);
   const [choosingPhoto, setChoosingPhoto] = useState(false);
   const isNew = !scene.id;
   const { look } = draft;
-  const update = (changes) => setDraft({ ...draft, ...changes });
   const setLook = ({ dimming = look.dimming, ...mode }) => {
     const { dimming: _, ...current } = look;
     update({ look: { dimming, ...(Object.keys(mode).length > 0 ? mode : current) } });
   };
-  // Favorites change from the cards too, so they are not part of the draft.
-  const pending = { ...draft, favorite: scene.favorite };
-  const dirty = isNew || JSON.stringify(pending) !== JSON.stringify(scene);
+  const save = async (changes) => {
+    setSaving(true);
+    const id = await call('saveScene', { ...draft, favorite, ...changes });
+    setSaving(false);
+    if (id) reset();
+    return id;
+  };
+  const saveCopy = async (changes) => {
+    const id = await save({ ...changes, id: undefined });
+    if (id) onCreated(id);
+  };
+  useUnsaved(edited, draft.name, save, reset);
   const targets = sceneLights(draft, lights);
   const ids = targets.filter(({ online }) => online).map(({ id }) => id);
   const preview = () => call('setLights', ids, { on: true, ...look });
@@ -256,13 +279,8 @@ function ScenePanel({ scene, onSaved }) {
         <Swatches look={look} options={PALETTE} onChange={setLook} />
       </div>
       <div className="panel-footer">
-        {dirty ? (
-          <Button
-            variant="glow"
-            onClick={async () => {
-              if (await call('saveScene', pending)) onSaved();
-            }}
-          >
+        {isNew || edited ? (
+          <Button variant="glow" disabled={saving} onClick={() => (isNew ? saveCopy() : save())}>
             {isNew ? 'Create Scene' : 'Save Changes'}
           </Button>
         ) : (
@@ -272,10 +290,10 @@ function ScenePanel({ scene, onSaved }) {
         )}
         {!isNew && (
           <>
-            <Button icon="copy" onClick={() => call('saveScene', { ...pending, id: undefined, name: dirty ? draft.name : `${draft.name} copy`.slice(0, 40) })}>
+            <Button icon="copy" disabled={saving} onClick={() => saveCopy({ name: edited ? draft.name : `${draft.name} copy`.slice(0, 40) })}>
               Save as New
             </Button>
-            <Menu className="square" label="Scene options" trigger={<Icon name="more" size={18} />} items={sceneActions(scene, call)} />
+            <Menu className="square" label="Scene options" trigger={<Icon name="more" size={18} />} items={sceneActions(scene, call, removeScene)} />
           </>
         )}
       </div>
