@@ -21,7 +21,7 @@ const ABOUT = `Lumiwiz is a desktop app that controls WiZ smart lights over the 
 5. Ask before you delete or replace something the user did not mention.
 6. Say in plain words what changed. The user may not know what a terminal or a kelvin is.
 
-You cannot change app settings: the user's name, their location, opening at login, and AI access. Ask the user to change those in Lumiwiz.
+You cannot change app settings: the user's city, opening at login, and AI access. Ask the user to change those in Lumiwiz.
 
 ## What an answer tells you
 
@@ -50,7 +50,7 @@ If status shows no lights, a light named like "Light 00AA", or only a room calle
 - No lights found, or a light does not answer: check that it has power, that it is already set up in the WiZ phone app, that the computer is on the same home network, and that no VPN is on. If searching still fails, ask for the IP address shown in the WiZ app and use add-light.
 - The light refuses commands: in the WiZ app, open Settings > Security and turn on local communication and all controls.
 - macOS blocks the network: open System Settings > Privacy & Security > Local Network and allow Lumiwiz. It may be listed as Electron or as the terminal app.
-- AI access is off: ask the user to turn it on in Lumiwiz under AI Agents.
+- AI access is off: ask the user to turn it on in Lumiwiz under Settings.
 
 A failure has a "code" that stays the same between versions, and a "message" that says what to do:
 

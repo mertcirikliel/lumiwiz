@@ -2,6 +2,7 @@
 // from this list. App settings are left out on purpose: only the user changes those.
 import { adaptChange, applyPilot, buildPilot } from '../main/wiz/protocol.js';
 import { AgentError, describeFailure, explain } from '../shared/errors.js';
+import { KINDS } from '../shared/kinds.js';
 import { WIZ_SCENES } from '../shared/wizScenes.js';
 
 export const ROOM_PHOTOS = ['bathroom', 'bedroom', 'kitchen', 'living', 'myroom', 'workspace'];
@@ -113,7 +114,7 @@ export const COMMANDS = [
     summary: 'Changes the name, room or kind of a light',
     main: 'name',
     required: ['name'],
-    input: { name: NAME, newName: NEW_NAME, room: text('Room it is in, or "none"'), kind: text('What it looks like', { enum: ['bulb', 'lamp', 'strip'] }) },
+    input: { name: NAME, newName: NEW_NAME, room: text('Room it is in, or "none"'), kind: text('What it looks like', { enum: Object.keys(KINDS) }) },
     run(app, { name, newName, room, kind }) {
       const { id } = find(app, 'lights', name);
       if (newName) checkFree(app, 'lights', newName, id);
@@ -453,6 +454,6 @@ export function describeHome({ home, version }) {
       ...(problem && { problem }),
       ...(lastRun && { lastRun: { at: new Date(lastRun.time).toString(), ...(lastRun.problem && { problem: lastRun.problem }) } }),
     })),
-    ...(!settings.location && usesSun && { note: 'Sunrise and sunset automations cannot run until the user enters their location in Lumiwiz under Settings' }),
+    ...(!settings.location && usesSun && { note: 'Sunrise and sunset automations cannot run until the user chooses their city in Lumiwiz under Settings' }),
   };
 }

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Button, Toggle } from './components/basics.jsx';
 import { Controls } from './components/Controls.jsx';
+import { featured } from './components/scenes.jsx';
 import { Icon } from './components/Icon.jsx';
-import { isSceneActive, summarize } from './looks.js';
+import { describeLook, isSceneActive, summarize } from './looks.js';
 import { HomeProvider, useHomeState } from './useHome.js';
 
 /** The menu bar popup. */
@@ -17,7 +18,7 @@ export function QuickPopup() {
   }, []);
 
   if (!home) return null;
-  const { lights, rooms, scenes, error, call } = home;
+  const { lights, rooms, scenes, error, call, change } = home;
   const openApp = () => window.lumiwiz.openMainWindow();
   if (lights.length === 0) {
     return (
@@ -32,8 +33,6 @@ export function QuickPopup() {
 
   const chosen = target === 'all' ? lights : lights.filter(({ id, roomId }) => id === target || roomId === target);
   const summary = summarize(chosen.length > 0 ? chosen : lights);
-  const change = (patch) => call('setLights', summary.ids, patch);
-  const favorites = [...scenes].sort((a, b) => b.favorite - a.favorite).slice(0, 4);
 
   return (
     <HomeProvider value={home}>
@@ -49,16 +48,16 @@ export function QuickPopup() {
                 <optgroup label="Lights">{lights.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</optgroup>
               </select>
             )}
-            <small>{error ?? (!summary.online ? 'Offline' : summary.on ? summary.label : 'Off')}</small>
+            <small>{error ?? (!summary.online ? 'Offline' : summary.on ? describeLook({ ...summary.look, dimming: summary.dimming }) : 'Off')}</small>
           </div>
-          <Toggle checked={summary.on} disabled={!summary.online} label="Power" onChange={(on) => change({ on })} />
-          <button type="button" className="icon-button" aria-label="Open Lumiwiz" title="Open Lumiwiz" onClick={openApp}>
+          <Toggle checked={summary.on} disabled={!summary.online} label="Power" onChange={(on) => change(summary, { on })} />
+          <button type="button" className="square" aria-label="Open Lumiwiz" title="Open Lumiwiz" onClick={openApp}>
             <Icon name="expand" size={18} />
           </button>
         </div>
-        <Controls target={summary} onChange={change} />
+        <Controls target={summary} onChange={(patch) => change(summary, patch)} />
         <div className="popup-scenes">
-          {favorites.map((scene) => (
+          {featured(scenes, 4).map((scene) => (
             <button key={scene.id} type="button" className="pill" aria-pressed={isSceneActive(scene, chosen)} disabled={!summary.online} onClick={() => call('applyScene', scene.id, summary.ids)}>
               {scene.name}
             </button>

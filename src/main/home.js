@@ -46,6 +46,7 @@ export class Home extends EventEmitter {
       scenes,
       settings,
       agentsAllowed: this.agentsAllowed,
+      agentCardHidden: Boolean(this.store.data.agentCardHidden),
       hasRemovedLights: (this.store.data.removedLights ?? []).length > 0,
       automations: automations.map((automation) => ({
         ...automation,
@@ -172,14 +173,14 @@ export class Home extends EventEmitter {
     if (failures.length > 0) throw failures[0].error;
   }
 
-  saveSettings({ name = '', location = null }) {
+  saveSettings({ location = null }) {
     if (location) {
-      const { latitude, longitude } = location;
+      const { city, latitude, longitude } = location;
       const valid = Number.isFinite(latitude) && Number.isFinite(longitude) && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180;
-      if (!valid) throw new Error('Enter a latitude from -90 to 90 and a longitude from -180 to 180');
-      location = { latitude, longitude };
+      if (!valid) throw new Error('Choose a city');
+      location = { city: cleanName(city), latitude, longitude };
     }
-    this.store.data.settings = { name: String(name).trim().slice(0, 40), location };
+    this.store.data.settings = { location };
     this.#saved();
     this.scheduler.tick();
   }
@@ -190,6 +191,12 @@ export class Home extends EventEmitter {
 
   allowAgents(allowed) {
     this.store.data.agentsAllowed = Boolean(allowed);
+    this.#saved();
+  }
+
+  /** Stops Home from suggesting an AI agent. */
+  hideAgentCard() {
+    this.store.data.agentCardHidden = true;
     this.#saved();
   }
 
@@ -241,7 +248,7 @@ export class Home extends EventEmitter {
     const { trigger, actions } = automation;
     if (activeDays(automation).length === 0) return 'No days are chosen';
     if (actions.length === 0) return 'It has no actions';
-    if (trigger.type !== 'time' && !this.store.data.settings.location) return 'Add your location in Settings';
+    if (trigger.type !== 'time' && !this.store.data.settings.location) return 'Choose your city in Settings';
     if (actions.every(({ roomId }) => this.#lightsIn(roomId ? [roomId] : null).length === 0)) return 'It has no lights to change';
     return null;
   }

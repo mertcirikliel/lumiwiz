@@ -7,7 +7,7 @@ const METHODS = [
   'saveScene', 'deleteScene', 'applyScene', 'importScenes',
   'saveAutomation', 'deleteAutomation', 'runAutomation',
   'saveSettings', 'getOpenAtLogin', 'setOpenAtLogin', 'openMainWindow',
-  'allowAgents', 'getAgentApps', 'connectAgentApp', 'disconnectAgentApp', 'copyAgentInstructions',
+  'allowAgents', 'hideAgentCard', 'getAgentApps', 'connectAgentApp', 'disconnectAgentApp', 'copyAgentInstructions',
 ];
 
 contextBridge.exposeInMainWorld('lumiwiz', {

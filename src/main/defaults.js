@@ -9,7 +9,7 @@ const scene = (id, name, description, look, favorite = false) => ({
   look,
 });
 
-const automation = (id, name, description, icon, trigger, days, set, condition = null) => ({
+const automation = (id, name, description, icon, trigger, days, set) => ({
   id,
   name,
   description,
@@ -17,7 +17,7 @@ const automation = (id, name, description, icon, trigger, days, set, condition =
   enabled: false,
   trigger,
   days,
-  condition,
+  condition: null,
   actions: [{ roomId: null, set }],
 });
 
@@ -32,8 +32,9 @@ export const DEFAULTS = {
   rooms: [],
   groups: [],
   firstRoomAdded: false,
-  settings: { name: '', location: null },
+  settings: { location: null },
   agentsAllowed: false,
+  agentCardHidden: false,
   // The last run of each automation by id, as { time, problem }.
   lastRuns: {},
   scenes: [
@@ -47,7 +48,7 @@ export const DEFAULTS = {
     scene('wakeup', 'Wake Up', 'Energizing start', { temp: 4000, dimming: 90 }),
   ],
   automations: [
-    automation('good-morning', 'Good Morning', 'Gently wake up with warm, natural light', 'sun', { type: 'time', time: '07:00' }, WEEKDAYS, { temp: 2700, dimming: 80 }, { days: WEEKDAYS }),
+    automation('good-morning', 'Good Morning', 'Gently wake up with warm, natural light', 'sun', { type: 'time', time: '07:00' }, WEEKDAYS, { temp: 2700, dimming: 80 }),
     automation('bedtime', 'Bedtime', 'Wind down and turn everything off', 'moon', { type: 'time', time: '22:00' }, EVERY_DAY, { on: false }),
     automation('sunset-lights', 'Sunset Lights', 'Light up as the sun goes down', 'sunset', { type: 'sunset' }, EVERY_DAY, { temp: 2700, dimming: 70 }),
     automation('weekend-wake-up', 'Weekend Wake Up', 'A later, softer start', 'calendar', { type: 'time', time: '08:30' }, [0, 6], { temp: 2700, dimming: 60 }),

@@ -48,11 +48,11 @@ export function openMainWindow() {
   mainWindow = createWindow('main', {
     width: 1360,
     height: 1002,
-    minWidth: 1200,
-    minHeight: 720,
+    minWidth: 760,
+    minHeight: 560,
     title: 'Lumiwiz',
     titleBarStyle: 'hidden',
-    ...(isMac ? { trafficLightPosition: { x: 20, y: 20 } } : { titleBarOverlay: { color: '#00000000', symbolColor: '#e8eaf0', height: 34 } }),
+    ...(isMac ? { trafficLightPosition: { x: 9, y: 18 } } : { titleBarOverlay: { color: '#00000000', symbolColor: '#e8eaf0', height: 34 } }),
   });
   // Closing destroys the window, which frees its memory. The app stays in the menu bar.
   mainWindow.on('closed', () => {
@@ -61,7 +61,7 @@ export function openMainWindow() {
   });
 }
 
-/** Opens Quick Control beside the menu bar or tray icon, or closes it if it is open. */
+/** Opens the quick controls beside the menu bar or tray icon, or closes it if it is open. */
 export function togglePopup(iconBounds) {
   if (popup) {
     if (!popup.isDestroyed()) popup.close();

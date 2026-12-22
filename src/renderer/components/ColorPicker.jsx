@@ -1,18 +1,7 @@
 import { useId, useState } from 'react';
 import { hueToRgb, rgbToHue } from '../../shared/color.js';
-import { lookColor, toCss } from '../looks.js';
-import { Icon } from './Icon.jsx';
+import { HUES, lookColor, toCss } from '../looks.js';
 
-const PRESETS = [
-  ['Red', 0],
-  ['Orange', 24],
-  ['Yellow', 48],
-  ['Green', 120],
-  ['Cyan', 180],
-  ['Blue', 230],
-  ['Purple', 275],
-  ['Pink', 325],
-];
 // Near the edge the wheel snaps to the pure color, so that is easy to hit.
 const SNAP = 0.94;
 
@@ -23,7 +12,6 @@ export function ColorPicker({ look, pressed, disabled, onChange }) {
   return (
     <>
       <button type="button" className="swatch swatch-custom" popoverTarget={id} aria-label="Pick any color" title="Pick any color" aria-pressed={pressed} disabled={disabled}>
-        <Icon name="more" size={20} />
       </button>
       <div id={id} popover="auto" className="color-picker" role="dialog" aria-label="Color" onToggle={(event) => setOpen(event.newState === 'open')}>
         {open && <Picker look={look} onChange={onChange} />}
@@ -89,7 +77,7 @@ function Picker({ look, onChange }) {
         />
       </div>
       <div className="color-presets">
-        {PRESETS.map(([name, presetHue]) => (
+        {HUES.map(([name, presetHue]) => (
           <button
             key={name}
             type="button"

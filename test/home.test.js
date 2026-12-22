@@ -169,7 +169,7 @@ test('an automation that can never run is refused or explained', () => {
   // Earlier versions could save these turned on.
   store.data.automations[0] = { ...base, actions: [] };
   assert.equal(home.snapshot().automations[0].problem, 'It has no actions');
-  assert.equal(home.snapshot().automations.find(({ id }) => id === 'sunset-lights').problem, 'Add your location in Settings');
+  assert.equal(home.snapshot().automations.find(({ id }) => id === 'sunset-lights').problem, 'Choose your city in Settings');
 });
 
 test('deleting a scene turns off an automation that is left without actions', () => {
@@ -217,4 +217,24 @@ test('sun times match published values within five minutes', () => {
   assert.ok(Math.abs(sunrise - Date.UTC(2024, 5, 21, 2, 20)) < 5 * 60_000, sunrise.toISOString());
   assert.ok(Math.abs(sunset - Date.UTC(2024, 5, 21, 17, 20)) < 5 * 60_000, sunset.toISOString());
   assert.equal(sunTimes(new Date(2024, 5, 21), { latitude: 78, longitude: 15 }), null);
+});
+
+test('the city sets sunrise and sunset', () => {
+  const { home } = setUp();
+  const sunset = () => home.snapshot().automations.find(({ id }) => id === 'sunset-lights');
+  assert.throws(() => home.saveSettings({ location: { city: 'Nowhere', latitude: 91, longitude: 0 } }), /city/);
+  assert.throws(() => home.saveSettings({ location: { city: '', latitude: 40, longitude: 33 } }));
+  home.saveSettings({ location: { city: 'Ankara, Türkiye', latitude: 39.92, longitude: 32.85 } });
+  assert.deepEqual(home.snapshot().settings.location, { city: 'Ankara, Türkiye', latitude: 39.92, longitude: 32.85 });
+  assert.equal(sunset().problem ?? null, null);
+  home.saveSettings({ location: null });
+  assert.equal(home.snapshot().settings.location, null);
+});
+
+test('the AI agent card stays hidden once dismissed', () => {
+  const { home, store } = setUp();
+  assert.equal(home.snapshot().agentCardHidden, false);
+  home.hideAgentCard();
+  assert.equal(home.snapshot().agentCardHidden, true);
+  assert.equal(store.data.agentCardHidden, true);
 });

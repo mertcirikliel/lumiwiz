@@ -1,6 +1,6 @@
 // How lights look on screen: colors, names and summaries of several lights.
 
-import { screenToLed } from '../shared/color.js';
+import { rgbToHue, screenToLed } from '../shared/color.js';
 import { WIZ_SCENES } from '../shared/wizScenes.js';
 
 const wizScene = (id) => WIZ_SCENES.find((scene) => scene.id === id);
@@ -19,22 +19,44 @@ export const toCss = (rgb) => `rgb(${rgb.join(', ')})`;
 export const isSameColor = (a, b) => Boolean(a && b) && String(screenToLed(a)) === String(screenToLed(b));
 
 function whiteName(kelvin) {
-  if (kelvin < 3300) return 'Warm White';
-  if (kelvin < 5000) return 'Neutral White';
+  if (kelvin < 3300) return 'Warm white';
+  if (kelvin < 5000) return 'Neutral white';
   return 'Daylight';
 }
 
-/** Name of a light's or scene's color, e.g. "Warm White" or "Ocean". */
+/** Colors that have a name, by hue. */
+export const HUES = [
+  ['Red', 0],
+  ['Orange', 24],
+  ['Yellow', 48],
+  ['Green', 120],
+  ['Cyan', 180],
+  ['Blue', 230],
+  ['Purple', 275],
+  ['Pink', 325],
+];
+
+function colorName(rgb) {
+  const { hue, saturation } = rgbToHue(rgb);
+  if (saturation < 0.15) return 'White';
+  const distance = ([, other]) => Math.min(Math.abs(hue - other), 360 - Math.abs(hue - other));
+  return HUES.reduce((best, next) => (distance(next) < distance(best) ? next : best))[0];
+}
+
+/** Name of a light's or scene's color, e.g. "Warm white" or "Ocean". */
 export function lookName({ sceneId, rgb, temp }) {
   if (sceneId) return wizScene(sceneId)?.name ?? 'Scene';
-  if (rgb) return 'Color';
+  if (rgb) return colorName(rgb);
   return whiteName(temp ?? 2700);
 }
+
+/** A look in words, e.g. "Warm white, 70%". */
+export const describeLook = (look) => [look.sceneId || look.rgb || look.temp ? lookName(look) : 'On', look.dimming && `${look.dimming}%`].filter(Boolean).join(', ');
 
 export function lookColor({ sceneId, rgb, temp }) {
   if (sceneId) return wizScene(sceneId)?.colors[0] ?? '#ffcf87';
   if (rgb) return toCss(rgb);
-  return { 'Warm White': '#ffcf87', 'Neutral White': '#ffeccb', Daylight: '#8fc0ff' }[whiteName(temp ?? 2700)];
+  return { 'Warm white': '#ffcf87', 'Neutral white': '#ffeccb', Daylight: '#dce9ff' }[whiteName(temp ?? 2700)];
 }
 
 /** Treats several lights as one, so a room can use the same controls as a light. */
@@ -43,17 +65,15 @@ export function summarize(lights) {
   const on = online.filter((light) => light.state.on);
   const shown = on[0] ?? online[0] ?? lights[0];
   const levels = (on.length > 0 ? on : online).map(({ state }) => state.dimming).filter(Boolean);
-  const mixed = new Set(on.map(({ state }) => lookName(state))).size > 1;
   return {
     ids: online.map(({ id }) => id),
+    onIds: on.map(({ id }) => id),
     count: lights.length,
     onCount: on.length,
     online: online.length > 0,
     on: on.length > 0,
     dimming: levels.length > 0 ? Math.round(levels.reduce((sum, level) => sum + level, 0) / levels.length) : 100,
     look: shown?.state ?? {},
-    label: mixed ? 'Mixed' : lookName(shown?.state ?? {}),
-    color: lookColor(shown?.state ?? {}),
     kelvin: [Math.min(...lights.map(({ kelvin }) => kelvin[0]), 6500), Math.max(...lights.map(({ kelvin }) => kelvin[1]), 2700)],
     features: {
       dimming: lights.some(({ features }) => features.dimming),
@@ -82,12 +102,10 @@ export function isSceneActive({ look }, lights) {
 
 /** Signal strength in words, from the bulb's reading in dBm. */
 export function signal(rssi) {
-  if (rssi === null || rssi === undefined) return { name: 'Unknown', bars: 0 };
-  if (rssi >= -60) return { name: 'Excellent', bars: 4 };
-  if (rssi >= -70) return { name: 'Good', bars: 3 };
-  if (rssi >= -80) return { name: 'Fair', bars: 2 };
-  return { name: 'Weak', bars: 1 };
+  if (rssi === null || rssi === undefined) return 'Unknown';
+  if (rssi >= -60) return 'Excellent';
+  if (rssi >= -70) return 'Good';
+  return rssi >= -80 ? 'Fair' : 'Weak';
 }
 
-const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
-export { plural };
+export const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;

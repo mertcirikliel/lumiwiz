@@ -1,9 +1,9 @@
 import { EventEmitter } from 'node:events';
 import net from 'node:net';
+import { KINDS } from '../shared/kinds.js';
 import { cleanName } from './store.js';
 import { applyPilot, buildPilot, parseFeatures, parseKelvin, parsePilot } from './wiz/protocol.js';
 
-const KINDS = ['bulb', 'lamp', 'strip'];
 const ACTIVITY_LIMIT = 20;
 
 /**
@@ -50,13 +50,13 @@ export class Lights extends EventEmitter {
     return this.list();
   }
 
-  /** Changes what the user can edit: name, room and kind (bulb, lamp or strip). */
+  /** Changes what the user can edit: name, room and kind. */
   update(id, { name, roomId, kind }) {
     const light = this.#get(id);
     if (name !== undefined) light.name = cleanName(name);
     if (roomId !== undefined) light.roomId = roomId;
     if (kind !== undefined) {
-      if (!KINDS.includes(kind)) throw new Error('Unknown kind of light');
+      if (!Object.hasOwn(KINDS, kind)) throw new Error('Unknown kind of light');
       light.kind = kind;
     }
     this.#save();
@@ -192,7 +192,8 @@ export class Lights extends EventEmitter {
       ip,
       name,
       roomId,
-      kind,
+      // Versions before 0.4 had one kind for all lamps.
+      kind: kind === 'lamp' ? 'desk' : kind,
       model,
       firmware,
       features: features ?? parseFeatures(),

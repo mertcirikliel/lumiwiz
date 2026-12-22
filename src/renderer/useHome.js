@@ -26,6 +26,9 @@ export function useHomeState() {
     return result.error ? false : (result.value ?? true);
   }, []);
 
+  /** Changes lights summarized as one. A new look leaves lights that are off alone, unless all of them are off. */
+  const change = useCallback((target, patch) => call('setLights', target.on && patch.on === undefined ? target.onIds : target.ids, patch), [call]);
+
   const discover = useCallback(async () => {
     setScanning(true);
     const { value, error: failure } = await api.discover();
@@ -35,5 +38,5 @@ export function useHomeState() {
     else setError(null);
   }, []);
 
-  return useMemo(() => home && { ...home, error, scanning, call, discover, setError }, [home, error, scanning, call, discover]);
+  return useMemo(() => home && { ...home, error, scanning, call, change, discover, setError }, [home, error, scanning, call, change, discover]);
 }

@@ -123,6 +123,7 @@ function registerIpc(home, lights) {
     setOpenAtLogin: (openAtLogin) => app.setLoginItemSettings({ openAtLogin: Boolean(openAtLogin) }),
     openMainWindow: () => openMainWindow(),
     allowAgents: (allowed) => allowAgents(allowed),
+    hideAgentCard: () => home.hideAgentCard(),
     getAgentApps: () => listApps(),
     connectAgentApp: (id) => {
       allowAgents(true);

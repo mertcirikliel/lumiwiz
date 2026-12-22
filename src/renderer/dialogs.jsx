@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Button } from './components/basics.jsx';
+import { Button, useModal } from './components/basics.jsx';
 import { useHome } from './useHome.js';
 
 const DialogContext = createContext(null);
@@ -20,10 +20,10 @@ export function DialogProvider({ children }) {
     [ask],
   );
 
-  /** Does something that closes the open editor, after asking what to do with unsaved edits. */
+  /** Does something that closes the open editor, after asking what to do with unsaved edits, unless told to drop them. */
   const leave = useCallback(
-    async (action) => {
-      if (unsaved.current) {
+    async (action, { discard: dropEdits = false } = {}) => {
+      if (unsaved.current && !dropEdits) {
         const { name, save, discard } = unsaved.current;
         const choice = await ask({
           title: `Save changes to “${name}”?`,
@@ -59,9 +59,8 @@ export function DialogProvider({ children }) {
 }
 
 function Question({ title, text, choices, onAnswer }) {
-  const ref = useRef(null);
   // Focus starts on the first choice, which is always the safe one.
-  useEffect(() => ref.current.showModal(), []);
+  const ref = useModal();
   return (
     <dialog
       ref={ref}

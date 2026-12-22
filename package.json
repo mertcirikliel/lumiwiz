@@ -1,7 +1,7 @@
 {
   "name": "lumiwiz",
   "productName": "Lumiwiz",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "description": "An unofficial desktop app for controlling WiZ smart lights",
   "private": true,
   "type": "module",

@@ -4,7 +4,7 @@ import { runCommand } from '../../agent/commands.js';
 import { AGENT_HOME, SOCKET_PATH, readMessage, writeMessage } from '../../agent/connection.js';
 import { AgentError, describeFailure } from '../../shared/errors.js';
 
-const OFF = 'AI access is off. Ask the user to open Lumiwiz, go to AI Agents and turn on "Allow AI agents".';
+const OFF = 'AI access is off. Ask the user to open Lumiwiz, go to Settings and turn on "Allow AI agents".';
 
 /** Runs commands from agents. The socket is in a folder that only this user can open. */
 export function serveAgents(app, isAllowed, onError) {
